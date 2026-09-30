@@ -1,15 +1,16 @@
 [project]
 name = "moira-backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "Backend for Moira"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi[standard]>=0.142.2",
+    "fastapi[standard]==0.142.2"
 ]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.16.9",
+    "ruff==0.16.9",
+    "pyrefly==0.60.0",
 ]
 
