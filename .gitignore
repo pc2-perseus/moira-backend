@@ -1,3 +1,5 @@
 .venv
 .DS_Store
 .idea
+*.html
+__pycache__
