@@ -23,16 +23,19 @@ ruff-format:
   script:
     - ruff format --check .
 
-docker-build:
+build-container-image:
   stage: build
-  image: docker:29.1.3-cli
-  services:
-    - name: docker:29.1.3-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_CERTDIR: /certs
-    DOCKER_TLS_VERIFY: "1"
-    DOCKER_CERT_PATH: /certs/client
+  image: docker.io/library/docker:29.1.3-cli
   script:
-    - docker build --tag "moira-backend:$CI_COMMIT_SHA" .
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" "$CI_REGISTRY" --password-stdin
+    - docker build --pull -t "$CONTAINER_IMAGE_NAME" .
+    - docker push "$CONTAINER_IMAGE_NAME"
+  after_script:
+    - docker logout "$CI_REGISTRY"
+  rules:
+    - if: '$CI_COMMIT_BRANCH && $SKIP_DOCKER_BUILD != "1"'
+      variables:
+        CONTAINER_IMAGE_NAME: "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $SKIP_DOCKER_BUILD != "1"'
+      variables:
+        CONTAINER_IMAGE_NAME: "$CI_REGISTRY_IMAGE:$CI_MERGE_REQUEST_ID"
