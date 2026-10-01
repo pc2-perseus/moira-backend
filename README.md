@@ -1,5 +1,17 @@
 # Moira Backend
 
+## Docker
+
+Build and run the FastAPI app:
+
+```sh
+docker build -t moira-backend .
+docker run --rm -p 9090:9090 moira-backend
+```
+
+The app is available at http://localhost:9090 and the API docs at
+http://localhost:9090/docs. The image installs dependencies from `uv.lock`.
+
 ## Local authentication environment
 
 Start Keycloak and the mock SAML identity provider with Docker Compose:

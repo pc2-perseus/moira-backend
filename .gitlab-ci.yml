@@ -1,0 +1,37 @@
+include:
+  - template: Security/Dependency-Scanning.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml
+
+default:
+  tags:
+    - pc2-services
+
+stages:
+  - check
+  - build
+
+ruff-check:
+  stage: check
+  image: ghcr.io/astral-sh/ruff:0.16.9-alpine
+  script:
+    - ruff check .
+
+ruff-format:
+  stage: check
+  image: ghcr.io/astral-sh/ruff:0.16.9-alpine
+  script:
+    - ruff format --check .
+
+docker-build:
+  stage: build
+  image: docker:29.1.3-cli
+  services:
+    - name: docker:29.1.3-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
+  script:
+    - docker build --tag "moira-backend:$CI_COMMIT_SHA" .
