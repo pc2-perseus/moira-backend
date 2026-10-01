@@ -8,6 +8,7 @@ default:
 
 stages:
   - check
+  - test
   - build
 
 ruff-check:
