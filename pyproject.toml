@@ -10,6 +10,7 @@ dependencies = [
     "pydantic-settings==2.15.0",
     "pyjwt==2.15.1",
     "sqlmodel==0.0.47",
+    "python-keycloak==7.1.1"
 ]
 
 [dependency-groups]
