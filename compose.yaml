@@ -1,0 +1,58 @@
+name: moira-auth
+
+services:
+  mock-saml:
+    image: ghcr.io/pfrest/mock-saml2-idp@sha256:e010bb2be14060defb39432def4f50c67893873277d3ead214dd73e87b00f290
+    platform: linux/amd64
+    # Upstream changes certificate ownership at startup; copy into its writable layer.
+    entrypoint: ["sh", "-ec", "mkdir -p /app/certs; cp /dev-certs/idp.crt /dev-certs/idp.key /app/certs/; exec sh /app/.docker/entrypoint.sh"]
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      SP_ENTITY_ID: http://localhost:8080/realms/Moira
+      SP_ACS_LOCATION: http://localhost:8080/realms/Moira/broker/mock-saml/endpoint
+      IDP_ENTITY_ID: moira-mock-saml
+      IDP_CERT_PATH: /app/certs/idp.crt
+      IDP_KEY_PATH: /app/certs/idp.key
+      IDP_AUTH_MODE: basic
+      IDP_USER_NAME: moira-user
+      IDP_USER_PASSWORD: moira-password
+      IDP_USER_FIRST_NAME: Moira
+      IDP_USER_LAST_NAME: Developer
+      IDP_USER_EMAIL: moira-user@example.com
+    volumes:
+      - ./dev/mock-saml/certs:/dev-certs:ro
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8080/api/settings.php') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.0
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      mock-saml:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./dev/keycloak:/opt/keycloak/data/import:ro
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      # The Keycloak image has bash but no curl or wget.
+      test:
+        - CMD-SHELL
+        - "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/9000; printf \"GET /health/ready HTTP/1.0\r\n\r\n\" >&3; head -n 1 <&3 | grep -q \"200\"'"
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+
+volumes:
+  keycloak-data:
