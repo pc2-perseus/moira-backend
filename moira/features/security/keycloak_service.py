@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from keycloak import KeycloakOpenID
 
 
@@ -18,3 +20,9 @@ class KeycloakService:
         self._keycloak_openid = KeycloakOpenID(
             server_url, realm_name, client_id, client_secret
         )
+
+    def auth_url(self, redirect_uri: str, idp_hint: str):
+        url = self._keycloak_openid.auth_url(redirect_uri=redirect_uri)
+
+        # add the idp_hint manually because the lib do not support it
+        return f"{url}&{urlencode({'kc_idp_hint': idp_hint})}"
