@@ -67,7 +67,17 @@ def login(
 
 
 @router.get("/callback")
-def login_callback(request: Request, code: str, state: str):
+def login_callback(
+    request: Request,
+    state: str,
+    code: str = "",
+    error: str = "",
+    error_description: str = "",
+):
+    # if Keycloak returns an error, throw it
+    if error != "":
+        raise HTTPException(status_code=400, detail=f"{error}: {error_description}")
+
     cookie_data = _load_cookie_data(request)
 
     if not secrets.compare_digest(state, cookie_data["state"]):
