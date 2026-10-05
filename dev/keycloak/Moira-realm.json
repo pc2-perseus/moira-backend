@@ -27,61 +27,72 @@
         "email",
         "roles",
         "web-origins"
+      ],
+      "protocolMappers": [
+        {
+          "name": "eduperson_entitlement",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "eduperson_entitlement",
+            "claim.name": "eduperson_entitlement",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
       ]
     }
   ],
   "identityProviders": [
     {
-      "alias": "mock-saml",
-      "displayName": "Mock SAML",
-      "providerId": "saml",
+      "alias": "caai",
+      "displayName": "HPC.NRW Community AAI (mock)",
+      "providerId": "oidc",
       "enabled": true,
       "trustEmail": true,
       "firstBrokerLoginFlowAlias": "first broker login",
       "config": {
-        "entityId": "http://localhost:8080/realms/Moira",
-        "idpEntityId": "moira-mock-saml",
-        "singleSignOnServiceUrl": "http://localhost:8081/sso/module.php/saml/idp/singleSignOnService",
-        "nameIDPolicyFormat": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
-        "postBindingAuthnRequest": "false",
-        "postBindingResponse": "true",
-        "wantAuthnRequestsSigned": "false",
+        "issuer": "http://localhost:8080/realms/caai-mock",
+        "authorizationUrl": "http://localhost:8080/realms/caai-mock/protocol/openid-connect/auth",
+        "tokenUrl": "http://localhost:8080/realms/caai-mock/protocol/openid-connect/token",
+        "userInfoUrl": "http://localhost:8080/realms/caai-mock/protocol/openid-connect/userinfo",
+        "jwksUrl": "http://localhost:8080/realms/caai-mock/protocol/openid-connect/certs",
+        "logoutUrl": "http://localhost:8080/realms/caai-mock/protocol/openid-connect/logout",
+        "clientId": "moira-keycloak",
+        "clientSecret": "caai-mock-dev-secret",
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "openid profile email voperson",
+        "useJwksUrl": "true",
         "validateSignature": "true",
-        "signingCertificate": "MIIDKTCCAhGgAwIBAgIUbArXkz9HmYCrY0l1A89DEz9mj6AwDQYJKoZIhvcNAQELBQAwJDEiMCAGA1UEAwwZTW9pcmEgTG9jYWwgTW9jayBTQU1MIElkUDAeFw0yNjEwMDExMzAyMThaFw0zNjA5MjgxMzAyMThaMCQxIjAgBgNVBAMMGU1vaXJhIExvY2FsIE1vY2sgU0FNTCBJZFAwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQClx2mNGmNB+t4lwNFB8JaMAujKcF98WH50LTx5qsaKrHit1eHiGmFsa2FPxICedTacyaljNaT4pdxQSGscKd+2PjS+uL26leRfPI3lHRugUPzo+GJBjTianFDT3lKSaSlqxNUwzwWbAzZueTG9T2lKvw633+C2FVCAyQvO8UUSuk/zJLsaAgT2igOrRk1XYXJ1Czazai5UwBH9/O0Dp0AsbcD25oo8sT3prpgA7D6vGI1JuBRP3RywBeBxoEAYT4A1i04MwivrQ8OJDodkC/PeM2lpEqbDKWKXlsvHu3NlTX5J+UKOVKwhMJoL7a4zkBSKwSseGbNf0eBLrA2x/CGvAgMBAAGjUzBRMB0GA1UdDgQWBBRn+9+fHjhUY2h50myWcvxfucoXWDAfBgNVHSMEGDAWgBRn+9+fHjhUY2h50myWcvxfucoXWDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQBeHhjDq8tVbvK/tBLp9dG26r8TlTHuVNfvKaJ1xPoaht2HSvj28oXgx7U5CBdbtILHetOGdBEP4jz6OMcRo+vYjZJhoGvqOvW57+MdiSkZwiXjvGfniKVsg+ymqgBDeqONOf6PdI+V1Zk36LlWQsgFS0xHl9zRZol1coJ4ZParT3PExlxP2ytUHOxkqdo7wcZGtPF/td2eDx2Z6q9n8mQcAntvzadFUcMug8wb7jKE9FlLosQ1sdXtSrhVTtKlJkUp7Xk1uBMj4soEmZu5kI8wHjDF5JnJS4umRRJYqZU2DkBE9FKawLvrBQaf431nbaceF8CuKV19eElRpETXtsC7",
-        "syncMode": "IMPORT"
+        "syncMode": "FORCE"
       }
     }
   ],
   "identityProviderMappers": [
     {
-      "name": "email",
-      "identityProviderAlias": "mock-saml",
-      "identityProviderMapper": "saml-user-attribute-idp-mapper",
+      "name": "eduperson_entitlement",
+      "identityProviderAlias": "caai",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
       "config": {
-        "attribute.name": "email",
-        "user.attribute": "email",
-        "syncMode": "INHERIT"
-      }
-    },
-    {
-      "name": "first name",
-      "identityProviderAlias": "mock-saml",
-      "identityProviderMapper": "saml-user-attribute-idp-mapper",
-      "config": {
-        "attribute.name": "first_name",
-        "user.attribute": "firstName",
-        "syncMode": "INHERIT"
-      }
-    },
-    {
-      "name": "last name",
-      "identityProviderAlias": "mock-saml",
-      "identityProviderMapper": "saml-user-attribute-idp-mapper",
-      "config": {
-        "attribute.name": "last_name",
-        "user.attribute": "lastName",
+        "claim": "eduperson_entitlement",
+        "user.attribute": "eduperson_entitlement",
         "syncMode": "INHERIT"
       }
     }
-  ]
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"eduperson_entitlement\",\"displayName\":\"eduPersonEntitlement\",\"validations\":{\"length\":{\"max\":1024}},\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":true}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  }
 }

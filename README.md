@@ -14,56 +14,93 @@ http://localhost:9090/docs. The image installs dependencies from `uv.lock`.
 
 ## Local authentication environment
 
-Start Keycloak and the mock SAML identity provider with Docker Compose:
+Start Keycloak with Docker Compose:
 
 ```sh
 docker compose up -d --wait
 ```
 
-Keycloak imports the **Moira** realm automatically. The realm contains the
-`mock-saml` SAML identity provider and the `moira-backend` OpenID Connect client.
-The mock IdP trusts Keycloak as its service provider and posts signed SAML responses
-to the realm's broker endpoint. Keycloak validates those signatures using the
-certificate in the realm import and maps email, first name, and last name into
-the user's profile.
+Keycloak imports two realms automatically:
 
-| Service                | URL                                              | Credentials                                  |
-|------------------------|--------------------------------------------------|----------------------------------------------|
-| Keycloak admin console | http://localhost:8080/admin/                     | `admin` / `admin`                            |
-| Moira account console  | http://localhost:8080/realms/Moira/account/      | Select **Mock SAML**, then use the mock user |
-| Mock SAML user         | http://localhost:8081/sso/                       | `moira-user` / `moira-password`              |
-| Mock IdP metadata      | http://localhost:8081/sso/saml2/idp/metadata.php | No credentials required                      |
+- **Moira** is the realm the backend talks to. It contains the `moira-backend`
+  OpenID Connect client and the `caai` identity provider.
+- **caai-mock** stands in for the HPC.NRW Community AAI (`login.hpc.nrw`, a
+  RegApp instance). It holds the test users and releases their entitlements
+  through the `voperson` scope as the `eduperson_entitlement` claim, like RegApp
+  does.
+
+The login chain mirrors production: backend -> Moira realm -> `caai` identity
+provider -> user logs in at the (mock) Community AAI. The Moira realm copies
+`eduperson_entitlement` to the brokered user on every login (`syncMode: FORCE`)
+and adds it as a multi-valued claim to the ID token, access token, and userinfo
+response of `moira-backend`.
+
+| Service                | URL                                         | Credentials                         |
+|------------------------|---------------------------------------------|-------------------------------------|
+| Keycloak admin console | http://localhost:8080/admin/                | `admin` / `admin`                   |
+| Moira account console  | http://localhost:8080/realms/Moira/account/ | Select the Community AAI, then a mock user |
+| Mock CAAI users        | http://localhost:8080/admin/master/console/#/caai-mock/users | see below      |
+
+### Mock users
+
+All mock users have the password `moira-password`.
+
+| Username          | Entitlements                                                                          |
+|-------------------|---------------------------------------------------------------------------------------|
+| `staff-siegen`    | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement |
+| `staff-muenster`  | `hpc_support_staff` for CID `01-02-000000`                                            |
+| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role       |
+| `no-entitlements` | none (the claim is absent from the token)                                             |
+
+Entitlements follow the HPC.nrw context role format:
+
+```
+urn:geant:dfn.de:idm.nrw:<site>:contextrole:rid=<role id>:rname=<role name>:cid=<operator>-<nbs>-<project>:cname=<context name>
+```
+
+The Siegen users carry a `#idp.uni-siegen.example` suffix, because RegApp can
+append the home IdP's hostname as authority; `staff-muenster` has none, so both
+variants are covered. The operator and NBS IDs and the all-zero project part of
+the staff CIDs are made-up test values.
+
+To change a user's entitlements, edit the `eduperson_entitlement` attribute in
+the **caai-mock** realm (admin console or admin API). The change reaches Moira
+tokens with that user's next login.
 
 To test the connection, open the Moira account console, click **Sign in**, and
-select **Mock SAML**. Sign in with `moira-user` / `moira-password` and confirm
-the profile if prompted on the first login. You should return to the account
-console with the email `moira-user@example.com`.
+select **HPC.NRW Community AAI (mock)**. Sign in with one of the mock users. You
+should return to the account console with that user's email.
 
-Use `localhost` consistently. SAML redirects and entity IDs are configured with
-these browser-facing URLs; replacing them with container names or `127.0.0.1`
-can break the login flow. Both containers share the default Compose network.
-The mock IdP image is pinned by digest and runs under `linux/amd64` emulation on
-Apple Silicon because that image is published for AMD64.
+Use `localhost` consistently. Redirects and issuers are configured with these
+browser-facing URLs; replacing them with `127.0.0.1` can break the login flow.
 
 ### Backend integration settings
 
-| Setting                         | Value                                                                 |
-|---------------------------------|-----------------------------------------------------------------------|
-| Realm                           | `Moira` (case-sensitive)                                              |
-| OIDC issuer                     | `http://localhost:8080/realms/Moira`                                  |
-| OIDC discovery                  | `http://localhost:8080/realms/Moira/.well-known/openid-configuration` |
-| Client ID                       | `moira-backend`                                                       |
-| Client secret                   | `moira-dev-secret`                                                    |
-| Allowed callback                | `http://localhost:9090/security/callback`                             |
-| SAML provider hint              | `kc_idp_hint=mock-saml`                                               |
-| SAML service provider entity ID | `http://localhost:8080/realms/Moira`                                  |
-| SAML assertion consumer URL     | `http://localhost:8080/realms/Moira/broker/mock-saml/endpoint`        |
+| Setting                | Value                                                                 |
+|------------------------|-----------------------------------------------------------------------|
+| Realm                  | `Moira` (case-sensitive)                                              |
+| OIDC issuer            | `http://localhost:8080/realms/Moira`                                  |
+| OIDC discovery         | `http://localhost:8080/realms/Moira/.well-known/openid-configuration` |
+| Client ID              | `moira-backend`                                                       |
+| Client secret          | `moira-dev-secret`                                                    |
+| Allowed callback       | `http://localhost:9090/security/callback`                             |
+| Identity provider hint | `kc_idp_hint=caai`                                                    |
+| Entitlement claim      | `eduperson_entitlement` (list of strings, absent if the user has none) |
 
-The backend client uses the authorization code flow. The callback is reserved
-for future integration: `moira/features/security/router.py` currently returns
-a placeholder response from `/security/login` and does not implement the OIDC
-redirect, callback, token exchange, or token validation. The account console
-lets you test the SAML connection without implementing those routes first.
+The mock realm's client for the broker is `moira-keycloak` with the secret
+`caai-mock-dev-secret`. It also allows the password grant, so you can inspect
+what the mock CAAI releases without a browser:
+
+```sh
+curl -s http://localhost:8080/realms/caai-mock/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=moira-keycloak -d client_secret=caai-mock-dev-secret \
+  -d username=staff-siegen -d password=moira-password -d scope="openid voperson"
+```
+
+The backend client uses the authorization code flow. `/security/login`
+redirects to Keycloak with the `caai` hint; the callback in
+`moira/features/security/router.py` does not yet implement the token exchange
+or token validation.
 
 ### Stop and reset
 
@@ -73,19 +110,14 @@ docker compose down
 
 Realm configuration and brokered users persist in the `keycloak-data` volume.
 Keycloak skips startup imports when the realm already exists. To apply edits to
-`dev/keycloak/Moira-realm.json` from scratch, remove the development volume (this deletes the local realms and users),
-then restart:
+the realm files in `dev/keycloak` from scratch, remove the development volume
+(this deletes the local realms and users), then restart:
 
 ```sh
 docker compose down -v
 docker compose up -d --wait
 ```
 
-This environment is for local development. Its HTTP ports bind to loopback,
-and its passwords, client secret, and SAML signing key are intentionally public
-test values. The checked-in certificate and key in `dev/mock-saml/certs` must
-match the realm's `signingCertificate`; the certificate expires in September
-
-2036. The IdP copies them into its container before startup so that upstream's
-      permission changes do not modify the host files. Do not reuse these credentials
-      or keys in a deployed environment.
+This environment is for local development. Its HTTP port binds to loopback,
+and its passwords and client secrets are intentionally public test values. Do
+not reuse them in a deployed environment.
