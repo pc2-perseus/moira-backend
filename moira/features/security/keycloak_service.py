@@ -3,6 +3,8 @@ from urllib.parse import urlencode
 from keycloak import KeycloakOpenID
 from keycloak.pkce_utils import generate_code_challenge
 
+from moira.internal.settings import Settings
+
 
 class KeycloakService:
     server_url: str
@@ -44,3 +46,24 @@ class KeycloakService:
 
         # add the idp_hint manually because the lib do not support it
         return f"{url}&{urlencode({'kc_idp_hint': idp_hint})}"
+
+    def get_token(self, code: str, code_verifier: str, redirect_uri: str):
+        return self._keycloak_openid.token(
+            grant_type="authorization_code",
+            code=code,
+            code_verifier=code_verifier,
+            redirect_uri=redirect_uri,
+        )
+
+    def get_decoded_claims(self, token: str, nonce: str):
+        settings = Settings()
+        issuer = f"{settings.keycloak_server_url}/realms/{settings.keycloak_realm_name}"
+
+        return self._keycloak_openid.decode_token(
+            token,
+            check_claims={
+                "iss": issuer,
+                "aud": settings.keycloak_client_id,
+                "nonce": nonce,
+            },
+        )

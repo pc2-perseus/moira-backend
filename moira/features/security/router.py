@@ -2,7 +2,7 @@ import secrets
 from typing import Annotated
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from keycloak.pkce_utils import generate_code_verifier
 from starlette.responses import RedirectResponse
@@ -69,6 +69,7 @@ def login(
 @router.get("/callback")
 def login_callback(
     request: Request,
+    keycloak: Annotated[KeycloakService, Depends(generate_keycloak_service)],
     state: str,
     code: str = "",
     error: str = "",
@@ -80,10 +81,26 @@ def login_callback(
 
     cookie_data = _load_cookie_data(request)
 
+    response = Response()
+    response.delete_cookie(
+        key=COOKIE_NAME, path=urlparse(Settings().oidc_callback_url).path
+    )
+
     if not secrets.compare_digest(state, cookie_data["state"]):
         raise HTTPException(400, "State mismatch")
 
-    return {"message": "Hello World"}
+    token = keycloak.get_token(
+        redirect_uri=Settings().oidc_callback_url,
+        code=code,
+        code_verifier=cookie_data["code_verifier"],
+    )
+
+    user_data = keycloak.get_decoded_claims(
+        token["id_token"], nonce=cookie_data["nonce"]
+    )
+    print(user_data)
+
+    return response
 
 
 def _load_cookie_data(request: Request) -> dict:
