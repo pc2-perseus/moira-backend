@@ -25,9 +25,7 @@ def login(
     keycloak_idp_hint="caai",
 ):
     return RedirectResponse(
-        url=keycloak.auth_url(
-            "http://localhost:9090/security/callback", keycloak_idp_hint
-        )
+        url=keycloak.auth_url(Settings().oidc_callback_url, keycloak_idp_hint)
     )
 
 

@@ -1,8 +1,11 @@
-from pydantic.v1 import BaseSettings
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     jwt_secret_key: str = "REPLACE_ME"
+
+    # OpenID Connect callback URL which Keucloak will call after login
+    oidc_callback_url: str = "http://localhost:9090/security/callback"
 
     keycloak_server_url: str = "http://localhost:8080"
     keycloak_realm_name: str = "Moira"
