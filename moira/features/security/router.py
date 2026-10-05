@@ -1,8 +1,9 @@
 import secrets
 from typing import Annotated
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from itsdangerous import URLSafeTimedSerializer
+from fastapi import APIRouter, Depends, HTTPException, Request
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from keycloak.pkce_utils import generate_code_verifier
 from starlette.responses import RedirectResponse
 
@@ -57,7 +58,9 @@ def login(
         httponly=True,
         secure=True,
         samesite="lax",
-        path=Settings().oidc_callback_url,  # the cookie is only needed in callback
+        path=urlparse(
+            Settings().oidc_callback_url
+        ).path,  # the cookie is only needed in callback
     )
 
     return response
@@ -65,10 +68,22 @@ def login(
 
 @router.get("/callback")
 def login_callback(request: Request, code: str, state: str):
+    cookie_data = _load_cookie_data(request)
+
+    if not secrets.compare_digest(state, cookie_data["state"]):
+        raise HTTPException(400, "State mismatch")
+
+    return {"message": "Hello World"}
+
+
+def _load_cookie_data(request: Request) -> dict:
     raw_cookie = request.cookies.get(COOKIE_NAME)
     if not raw_cookie:
         raise HTTPException(status_code=400, detail="Invalid cookie data")
-    print("---DEBUG---")
-    print(raw_cookie)
 
-    return {"message": "Hello World"}
+    try:
+        return signer.loads(raw_cookie, max_age=COOKIE_MAX_AGE)
+    except SignatureExpired:
+        raise HTTPException(status_code=400, detail="Login expired")
+    except BadSignature:
+        raise HTTPException(status_code=400, detail="Invalid login transaction")
