@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+ALLOWED_RID = "10000043-3"
+
 # index for fields in entitlement string
 SITE = 4
 RID = 6
@@ -63,3 +65,11 @@ def parse_entitlement(entitlement: str) -> Entitlement | None:
     )
 
     return parsed_entitlement
+
+
+def has_allowed_entitlements(entitlements: list[Entitlement]) -> bool:
+    for entitlement in entitlements:
+        if entitlement.rid == ALLOWED_RID:
+            return True
+
+    return False

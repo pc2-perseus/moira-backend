@@ -7,7 +7,10 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from keycloak.pkce_utils import generate_code_verifier
 from starlette.responses import RedirectResponse
 
-from moira.features.security.entitlements import parse_entitlements
+from moira.features.security.entitlements import (
+    has_allowed_entitlements,
+    parse_entitlements,
+)
 from moira.features.security.keycloak_service import KeycloakService
 from moira.internal.settings import Settings
 
@@ -103,7 +106,11 @@ def login_callback(
 
     if raw_entitlements and type(raw_entitlements) == list:
         entitlements = parse_entitlements(raw_entitlements)
-        print(entitlements)
+    else:
+        entitlements = None
+
+    if entitlements is None or not has_allowed_entitlements(entitlements):
+        raise HTTPException(status_code=403, detail="Not allowed")
 
     return response
 
