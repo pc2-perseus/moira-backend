@@ -18,5 +18,11 @@ dependencies = [
 dev = [
     "ruff==0.16.9",
     "pyrefly==0.60.0",
+    "pytest==9.1.1",
 ]
 
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# the project is not installed as a package, so make `moira` importable
+pythonpath = ["."]

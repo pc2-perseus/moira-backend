@@ -1,24 +1,32 @@
-from pydantic import BaseModel, Field
+import re
+
+from pydantic import BaseModel
 
 ALLOWED_RID = "10000043-3"
 
-# index for fields in entitlement string
-SITE = 4
-RID = 6
-RNAME = 7
-CID = 8
-CNAME = 9
+# urn:geant:dfn.de:idm.nrw:<site>:contextrole:rid=<rid>:rname=<rname>:cid=<cid>:cname=<cname>[#<authority>]
+# the group names match the fields of Entitlement
+ENTITLEMENT_PATTERN = re.compile(
+    r"urn:geant:dfn\.de:idm\.nrw:(?P<site>[^:]+):contextrole"
+    r":rid=(?P<rid>[0-9]{8}-[0-9])"
+    r":rname=(?P<rname>[^:]+)"
+    r":cid=(?P<cid>(?P<betreiberstandort>[0-9]{2})-(?P<nbs>[0-9]{2})-(?P<project>[0-9]{6}))"
+    r":cname=(?P<cname>[^#]+)"
+    r"(?:#(?P<authority>.+))?"
+)
 
 
 class Entitlement(BaseModel):
     site: str
-    rid: str = Field(pattern=r"^[0-9]{8}-[0-9]$")
-    cid: str = Field(pattern=r"^[0-9]{2}-[0-9]{2}-[0-9]{6}$")
+    rid: str
+    cid: str
     rname: str
     betreiberstandort: str
     nbs: str
     project: str
     cname: str
+    # hostname of the home IdP, appended by the CAAI
+    authority: str | None = None
 
 
 def parse_entitlements(entitlements: list) -> list[Entitlement]:
@@ -36,35 +44,13 @@ def parse_entitlements(entitlements: list) -> list[Entitlement]:
 
 def parse_entitlement(entitlement: str) -> Entitlement | None:
     # 'urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000043-3:rname=hpc_support_staff:cid=01-01-000000:cname=Uni-Siegen-HPC-Support#idp.uni-siegen.example'
-    # 'urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000043-3:rname=hpc_support_staff:cid=01-01-000000:cname=Uni-Siegen-HPC-Support#idp.uni-siegen.example'
-    split_entitlement = entitlement.split(":")
+    match = ENTITLEMENT_PATTERN.fullmatch(entitlement)
 
-    # if entitlement has the wrong number of elements return
-    if len(split_entitlement) != 10:
+    # not a context role entitlement
+    if match is None:
         return None
 
-    site = split_entitlement[SITE]
-    rid = split_entitlement[RID].split("=")[1]
-    cid = split_entitlement[CID].split("=")[1]
-    rname = split_entitlement[RNAME].split("=")[1]
-    cname = split_entitlement[CNAME].split("=")[1]
-
-    betreiberstandort = cid.split("-")[0]
-    nbs = cid.split("-")[1]
-    project = cid.split("-")[2]
-
-    parsed_entitlement = Entitlement(
-        site=site,
-        rid=rid,
-        cid=cid,
-        rname=rname,
-        betreiberstandort=betreiberstandort,
-        nbs=nbs,
-        project=project,
-        cname=cname,
-    )
-
-    return parsed_entitlement
+    return Entitlement(**match.groupdict())
 
 
 def has_allowed_entitlements(entitlements: list[Entitlement]) -> bool:
