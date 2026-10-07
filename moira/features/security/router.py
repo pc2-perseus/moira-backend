@@ -11,6 +11,7 @@ from moira.features.security.entitlements import (
     has_allowed_entitlements,
     parse_entitlements,
 )
+from moira.features.security.jwt import create_token
 from moira.features.security.keycloak_service import KeycloakService
 from moira.internal.settings import Settings
 
@@ -85,11 +86,6 @@ def login_callback(
 
     cookie_data = _load_cookie_data(request)
 
-    response = Response()
-    response.delete_cookie(
-        key=COOKIE_NAME, path=urlparse(Settings().oidc_callback_url).path
-    )
-
     if not secrets.compare_digest(state, cookie_data["state"]):
         raise HTTPException(400, "State mismatch")
 
@@ -102,7 +98,6 @@ def login_callback(
     claims = keycloak.get_decoded_claims(token["id_token"], nonce=cookie_data["nonce"])
 
     raw_entitlements = claims.get("eduperson_entitlement")
-    print(raw_entitlements)
 
     if raw_entitlements and type(raw_entitlements) == list:
         entitlements = parse_entitlements(raw_entitlements)
@@ -111,6 +106,23 @@ def login_callback(
 
     if entitlements is None or not has_allowed_entitlements(entitlements):
         raise HTTPException(status_code=403, detail="Not allowed")
+
+    betreiberstandorte = []
+    for ent in entitlements:
+        betreiberstandorte.append(ent.betreiberstandort)
+
+    token = create_token(
+        sub=claims["sub"],
+        name=f"{claims['given_name']} {claims['family_name']}",
+        email=claims["email"],
+        nbs=entitlements[0].nbs,
+        betreiberstandort=betreiberstandorte,
+    )
+
+    response = Response(token)
+    response.delete_cookie(
+        key=COOKIE_NAME, path=urlparse(Settings().oidc_callback_url).path
+    )
 
     return response
 
