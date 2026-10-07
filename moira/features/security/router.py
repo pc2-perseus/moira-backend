@@ -7,6 +7,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from keycloak.pkce_utils import generate_code_verifier
 from starlette.responses import RedirectResponse
 
+from moira.features.security.entitlements import parse_entitlements
 from moira.features.security.keycloak_service import KeycloakService
 from moira.internal.settings import Settings
 
@@ -95,10 +96,14 @@ def login_callback(
         code_verifier=cookie_data["code_verifier"],
     )
 
-    user_data = keycloak.get_decoded_claims(
-        token["id_token"], nonce=cookie_data["nonce"]
-    )
-    print(user_data)
+    claims = keycloak.get_decoded_claims(token["id_token"], nonce=cookie_data["nonce"])
+
+    raw_entitlements = claims.get("eduperson_entitlement")
+    print(raw_entitlements)
+
+    if raw_entitlements and type(raw_entitlements) == list:
+        entitlements = parse_entitlements(raw_entitlements)
+        print(entitlements)
 
     return response
 
