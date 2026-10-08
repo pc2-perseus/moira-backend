@@ -12,7 +12,7 @@ from moira.features.security.entitlements import (
     has_allowed_entitlements,
     parse_entitlements,
 )
-from moira.features.security.jwt import COOKIE_JWT_NAME, create_token
+from moira.features.security.jwt import COOKIE_JWT_NAME, create_jwt
 from moira.features.security.keycloak_service import KeycloakService
 from moira.features.security.user import User, get_current_user
 from moira.internal.settings import Settings
@@ -112,7 +112,7 @@ def login_callback(
     # get every entitlement where the user has the staff role
     staff_entitlements = get_staff_entitlements(entitlements)
 
-    token = create_token(
+    jwt = create_jwt(
         sub=claims["sub"],
         name=f"{claims['given_name']} {claims['family_name']}",
         email=claims["email"],
@@ -130,7 +130,7 @@ def login_callback(
     # add JWT as cookie
     response.set_cookie(
         key=COOKIE_JWT_NAME,
-        value=token,
+        value=jwt,
         max_age=Settings().jwt_lifetime_seconds,
         httponly=True,
         samesite="lax",
@@ -144,6 +144,23 @@ def login_callback(
 @router.get("/me")
 def me(user: Annotated[User, Depends(get_current_user)]) -> User:
     return user
+
+
+@router.post("/logout")
+@router.get("/logout")
+def logout(
+    keycloak: Annotated[KeycloakService, Depends(generate_keycloak_service)],
+) -> RedirectResponse:
+    # get Keycloak logout URL
+    keycloak_logout_url = keycloak.get_logout_url(
+        post_logout_redirect_uri=Settings().frontend_url
+    )
+    response = RedirectResponse(url=keycloak_logout_url, status_code=303)
+
+    # delete JWT cookie
+    response.delete_cookie(key=COOKIE_JWT_NAME, path="/")
+
+    return response
 
 
 def _load_cookie_data(request: Request) -> dict:

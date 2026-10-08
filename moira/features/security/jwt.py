@@ -20,7 +20,7 @@ class TokenPayload(BaseModel):
     betreiberstandort: list[str] | None = None
 
 
-def create_token(
+def create_jwt(
     sub: str, name: str, email: str, nbs: str, betreiberstandort: list[str]
 ) -> str:
     now = datetime.now(UTC)
@@ -40,7 +40,7 @@ def create_token(
     return token
 
 
-def decode_token(token: str) -> TokenPayload:
+def decode_jwt(token: str) -> TokenPayload:
     payload = jwt.decode(
         token,
         Settings().jwt_secret_key,
