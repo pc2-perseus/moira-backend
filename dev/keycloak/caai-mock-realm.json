@@ -121,6 +121,9 @@
       "redirectUris": [
         "http://localhost:8080/realms/Moira/broker/caai/endpoint"
       ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:8080/realms/Moira/broker/caai/endpoint/logout_response"
+      },
       "defaultClientScopes": [],
       "optionalClientScopes": [
         "profile",

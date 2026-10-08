@@ -22,6 +22,9 @@
       "webOrigins": [
         "http://localhost:9090"
       ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:9090/*"
+      },
       "defaultClientScopes": [
         "profile",
         "email",
