@@ -29,8 +29,10 @@ def create_jwt(
     nbs: str,
     betreiberstandort: list[str],
     auth_time: datetime | None = None,
+    now: datetime | None = None,
 ) -> str:
-    now = datetime.now(UTC)
+    # now can be passed to create a token for another point in time, e.g. in tests
+    now = now or datetime.now(UTC)
 
     auth_time = auth_time or now
 
@@ -67,9 +69,9 @@ def decode_jwt(token: str) -> TokenPayload:
     return TokenPayload(**payload)
 
 
-def renew_jwt(payload: TokenPayload) -> str | None:
+def renew_jwt(payload: TokenPayload, now: datetime | None = None) -> str | None:
     settings = Settings()
-    now = datetime.now(UTC)
+    now = now or datetime.now(UTC)
     auth_time = datetime.fromtimestamp(payload.auth_time, UTC)
     session_end = auth_time + timedelta(seconds=settings.session_max_seconds)
 
@@ -88,6 +90,7 @@ def renew_jwt(payload: TokenPayload) -> str | None:
         nbs=payload.nbs,
         betreiberstandort=payload.betreiberstandort or [],
         auth_time=auth_time,
+        now=now,
     )
 
 
