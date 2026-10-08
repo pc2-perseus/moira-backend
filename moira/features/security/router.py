@@ -2,7 +2,7 @@ import secrets
 from typing import Annotated
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from keycloak.pkce_utils import generate_code_verifier
 from starlette.responses import RedirectResponse
@@ -12,13 +12,13 @@ from moira.features.security.entitlements import (
     has_allowed_entitlements,
     parse_entitlements,
 )
-from moira.features.security.jwt import create_token
+from moira.features.security.jwt import COOKIE_JWT_NAME, create_token
 from moira.features.security.keycloak_service import KeycloakService
+from moira.features.security.user import User, get_current_user
 from moira.internal.settings import Settings
 
 COOKIE_OIDC_NAME = "oidc_data"
 COOKIE_OIDC_MAX_AGE = 300  # 5 minutes
-COOKIE_JWT_NAME = "jwt_data"
 
 # used to sign the cookie
 signer = URLSafeTimedSerializer(Settings().jwt_secret_key, salt="oidc-login")
@@ -139,6 +139,11 @@ def login_callback(
     )
 
     return response
+
+
+@router.get("/me")
+def me(user: Annotated[User, Depends(get_current_user)]) -> User:
+    return user
 
 
 def _load_cookie_data(request: Request) -> dict:

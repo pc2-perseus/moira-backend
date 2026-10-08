@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from moira.internal.settings import Settings
 
 ALGORITHM = "HS256"
+COOKIE_JWT_NAME = "jwt_data"
 
 
 class TokenPayload(BaseModel):
