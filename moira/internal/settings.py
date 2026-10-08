@@ -12,3 +12,5 @@ class Settings(BaseSettings):
     keycloak_realm_name: str = "Moira"
     keycloak_client_id: str = "moira-backend"
     keycloak_client_secret: str = "moira-dev-secret"
+
+    frontend_url: str = "http://localhost:9090/"

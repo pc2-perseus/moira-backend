@@ -16,8 +16,9 @@ from moira.features.security.jwt import create_token
 from moira.features.security.keycloak_service import KeycloakService
 from moira.internal.settings import Settings
 
-COOKIE_NAME = "oidc_data"
-COOKIE_MAX_AGE = 300  # 5 minutes
+COOKIE_OIDC_NAME = "oidc_data"
+COOKIE_OIDC_MAX_AGE = 300  # 5 minutes
+COOKIE_JWT_NAME = "jwt_data"
 
 # used to sign the cookie
 signer = URLSafeTimedSerializer(Settings().jwt_secret_key, salt="oidc-login")
@@ -39,7 +40,7 @@ def generate_keycloak_service() -> KeycloakService:
 def login(
     keycloak: Annotated[KeycloakService, Depends(generate_keycloak_service)],
     keycloak_idp_hint="caai",
-):
+) -> RedirectResponse:
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     code_verifier = generate_code_verifier()
@@ -56,11 +57,11 @@ def login(
 
     # safe state, nonce and verifier in a signed cookie
     response.set_cookie(
-        key=COOKIE_NAME,
+        key=COOKIE_OIDC_NAME,
         value=signer.dumps(
             {"state": state, "nonce": nonce, "code_verifier": code_verifier}
         ),
-        max_age=COOKIE_MAX_AGE,
+        max_age=COOKIE_OIDC_MAX_AGE,
         httponly=True,
         secure=True,
         samesite="lax",
@@ -80,7 +81,7 @@ def login_callback(
     code: str = "",
     error: str = "",
     error_description: str = "",
-):
+) -> RedirectResponse:
     # if Keycloak returns an error, throw it
     if error != "":
         raise HTTPException(status_code=400, detail=f"{error}: {error_description}")
@@ -119,21 +120,34 @@ def login_callback(
         betreiberstandort=sorted({ent.betreiberstandort for ent in staff_entitlements}),
     )
 
-    response = Response(token)
+    response = RedirectResponse(url=Settings().frontend_url)
+
+    # delete old OIDC cookie
     response.delete_cookie(
-        key=COOKIE_NAME, path=urlparse(Settings().oidc_callback_url).path
+        key=COOKIE_OIDC_NAME, path=urlparse(Settings().oidc_callback_url).path
+    )
+
+    # add JWT as cookie
+    response.set_cookie(
+        key=COOKIE_JWT_NAME,
+        value=token,
+        max_age=Settings().jwt_lifetime_seconds,
+        httponly=True,
+        samesite="lax",
+        secure=True,
+        path="/",
     )
 
     return response
 
 
 def _load_cookie_data(request: Request) -> dict:
-    raw_cookie = request.cookies.get(COOKIE_NAME)
+    raw_cookie = request.cookies.get(COOKIE_OIDC_NAME)
     if not raw_cookie:
         raise HTTPException(status_code=400, detail="Invalid cookie data")
 
     try:
-        return signer.loads(raw_cookie, max_age=COOKIE_MAX_AGE)
+        return signer.loads(raw_cookie, max_age=COOKIE_OIDC_MAX_AGE)
     except SignatureExpired:
         raise HTTPException(status_code=400, detail="Login expired")
     except BadSignature:
