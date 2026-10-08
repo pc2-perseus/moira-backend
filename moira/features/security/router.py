@@ -8,6 +8,7 @@ from keycloak.pkce_utils import generate_code_verifier
 from starlette.responses import RedirectResponse
 
 from moira.features.security.entitlements import (
+    get_staff_entitlements,
     has_allowed_entitlements,
     parse_entitlements,
 )
@@ -107,16 +108,15 @@ def login_callback(
     if entitlements is None or not has_allowed_entitlements(entitlements):
         raise HTTPException(status_code=403, detail="Not allowed")
 
-    betreiberstandorte = []
-    for ent in entitlements:
-        betreiberstandorte.append(ent.betreiberstandort)
+    # get every entitlement where the user has the staff role
+    staff_entitlements = get_staff_entitlements(entitlements)
 
     token = create_token(
         sub=claims["sub"],
         name=f"{claims['given_name']} {claims['family_name']}",
         email=claims["email"],
-        nbs=entitlements[0].nbs,
-        betreiberstandort=betreiberstandorte,
+        nbs=staff_entitlements[0].nbs,
+        betreiberstandort=sorted({ent.betreiberstandort for ent in staff_entitlements}),
     )
 
     response = Response(token)

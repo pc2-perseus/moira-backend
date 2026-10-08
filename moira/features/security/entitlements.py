@@ -55,7 +55,20 @@ def parse_entitlement(entitlement: str) -> Entitlement | None:
 
 def has_allowed_entitlements(entitlements: list[Entitlement]) -> bool:
     for entitlement in entitlements:
-        if entitlement.rid == ALLOWED_RID:
+        if _is_staff_rid(entitlement.rid):
             return True
 
     return False
+
+
+def get_staff_entitlements(entitlements: list[Entitlement]) -> list[Entitlement]:
+    staff_entitlements = []
+    for entitlement in entitlements:
+        if _is_staff_rid(entitlement.rid):
+            staff_entitlements.append(entitlement)
+
+    return staff_entitlements
+
+
+def _is_staff_rid(rid: str) -> bool:
+    return rid == ALLOWED_RID

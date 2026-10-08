@@ -2,6 +2,7 @@ import pytest
 
 from moira.features.security.entitlements import (
     Entitlement,
+    get_staff_entitlements,
     has_allowed_entitlements,
     parse_entitlement,
     parse_entitlements,
@@ -108,3 +109,38 @@ def test_has_allowed_entitlements_without_staff_role():
 
 def test_has_allowed_entitlements_empty():
     assert not has_allowed_entitlements([])
+
+
+def test_get_staff_entitlements_drops_other_roles():
+    # staff at one Betreiberstandort, PI at another: only the staff one counts
+    pi = STAFF.replace("10000043-3", "10000041-7").replace("01-02", "05-02")
+
+    staff_entitlements = get_staff_entitlements(parse_entitlements([pi, STAFF, MEMBER]))
+
+    assert [entitlement.cid for entitlement in staff_entitlements] == ["01-02-000003"]
+
+
+def test_get_staff_entitlements_keeps_all_staff_entitlements_in_order():
+    second = STAFF.replace("01-02", "04-02")
+
+    staff_entitlements = get_staff_entitlements(parse_entitlements([second, STAFF]))
+
+    assert [entitlement.betreiberstandort for entitlement in staff_entitlements] == [
+        "04",
+        "01",
+    ]
+
+
+def test_get_staff_entitlements_ignores_rname():
+    # the role is identified by its rid, the rname is only a label
+    fake = MEMBER.replace("hpc_project_member", "hpc_support_staff")
+
+    assert get_staff_entitlements(parse_entitlements([fake])) == []
+
+
+def test_get_staff_entitlements_without_staff_role():
+    assert get_staff_entitlements(parse_entitlements([MEMBER])) == []
+
+
+def test_get_staff_entitlements_empty():
+    assert get_staff_entitlements([]) == []
