@@ -5,6 +5,9 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "REPLACE_ME"
     jwt_lifetime_seconds: int = 3600
 
+    # how long should a user be logged in?
+    session_max_seconds: int = 60 * 60 * 8
+
     # OpenID Connect callback URL which Keucloak will call after login
     oidc_callback_url: str = "http://localhost:9090/security/callback"
 

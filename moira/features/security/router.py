@@ -12,7 +12,7 @@ from moira.features.security.entitlements import (
     has_allowed_entitlements,
     parse_entitlements,
 )
-from moira.features.security.jwt import COOKIE_JWT_NAME, create_jwt
+from moira.features.security.jwt import create_jwt, remove_jwt_cookie, set_jwt_cookie
 from moira.features.security.keycloak_service import KeycloakService
 from moira.features.security.user import User, get_current_user
 from moira.internal.settings import Settings
@@ -128,15 +128,7 @@ def login_callback(
     )
 
     # add JWT as cookie
-    response.set_cookie(
-        key=COOKIE_JWT_NAME,
-        value=jwt,
-        max_age=Settings().jwt_lifetime_seconds,
-        httponly=True,
-        samesite="lax",
-        secure=True,
-        path="/",
-    )
+    set_jwt_cookie(response, jwt)
 
     return response
 
@@ -158,7 +150,7 @@ def logout(
     response = RedirectResponse(url=keycloak_logout_url, status_code=303)
 
     # delete JWT cookie
-    response.delete_cookie(key=COOKIE_JWT_NAME, path="/")
+    remove_jwt_cookie(response)
 
     return response
 

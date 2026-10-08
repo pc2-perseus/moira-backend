@@ -1,8 +1,13 @@
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from jwt import InvalidTokenError
 from pydantic import BaseModel
 
-from moira.features.security.jwt import COOKIE_JWT_NAME, decode_jwt
+from moira.features.security.jwt import (
+    COOKIE_JWT_NAME,
+    decode_jwt,
+    renew_jwt,
+    set_jwt_cookie,
+)
 
 
 class User(BaseModel):
@@ -12,11 +17,17 @@ class User(BaseModel):
     betreiberstandorte: list[str] | None
 
 
-def get_current_user(request: Request) -> User:
+def get_current_user(request: Request, response: Response) -> User:
     jwt_cookie = request.cookies.get(COOKIE_JWT_NAME)
     if jwt_cookie:
         try:
             payload = decode_jwt(jwt_cookie)
+
+            renewed_token = renew_jwt(payload)
+
+            # if is set the token can be renewed
+            if renewed_token:
+                set_jwt_cookie(response, renewed_token)
 
             return User(
                 name=payload.name,
