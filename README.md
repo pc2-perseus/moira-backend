@@ -121,3 +121,68 @@ docker compose up -d --wait
 This environment is for local development. Its HTTP port binds to loopback,
 and its passwords and client secrets are intentionally public test values. Do
 not reuse them in a deployed environment.
+
+## Production Keycloak configuration
+
+Placeholders: `<keycloak>`, `<backend>` and `<frontend>` are the public HTTPS
+base URLs of Keycloak, this backend and the frontend; `<realm>` is the Keycloak
+realm; `<caai>` is the issuer of the HPC.NRW Community AAI, expected to be
+`https://login.hpc.nrw/oidc/realms/<caai-realm>`. The realm files in
+`dev/keycloak` show the same setup for the local environment.
+
+### Realm
+
+| Setting                               | Value                                                          |
+|---------------------------------------|----------------------------------------------------------------|
+| User profile attribute                | `eduperson_entitlement`, multivalued, view and edit: admin only |
+| SSO session max (optional)            | same as `SESSION_MAX_SECONDS` (8 hours), so a re-login after the session cap fetches fresh entitlements |
+
+### Client for the backend
+
+| Setting                         | Value                                              |
+|---------------------------------|----------------------------------------------------|
+| Client ID                       | `moira-backend` (`KEYCLOAK_CLIENT_ID`)             |
+| Client authentication           | on (confidential), secret in `KEYCLOAK_CLIENT_SECRET` |
+| Flows                           | standard flow only                                 |
+| Valid redirect URIs             | `<backend>/security/callback`                      |
+| Valid post logout redirect URIs | `<frontend>` (the value of `FRONTEND_URL`)         |
+| Mapper                          | User Attribute `eduperson_entitlement` to claim `eduperson_entitlement`, multivalued, in the ID token |
+
+### Identity provider for the Community AAI
+
+| Setting         | Value                                                                  |
+|-----------------|------------------------------------------------------------------------|
+| Type            | OpenID Connect v1.0                                                    |
+| Alias           | `caai` (the backend sends `kc_idp_hint=caai`)                          |
+| Discovery       | `<caai>/.well-known/openid-configuration`                              |
+| Client ID and secret | issued by the operators of the Community AAI                      |
+| Scopes          | `openid profile email voperson`                                        |
+| Sync mode       | Force, so entitlements are updated on every login                      |
+| Mapper          | Attribute Importer: claim `eduperson_entitlement` to user attribute `eduperson_entitlement` |
+
+The operators of the Community AAI have to register for this client:
+
+| Setting                  | Value                                                         |
+|--------------------------|---------------------------------------------------------------|
+| Redirect URI             | `<keycloak>/realms/<realm>/broker/caai/endpoint`              |
+| Post logout redirect URI | `<keycloak>/realms/<realm>/broker/caai/endpoint/logout_response` |
+| Released claims          | `eduperson_entitlement` in addition to name and email         |
+
+The Community AAI side (issuer, the `voperson` scope, logout support) is taken
+from the RegApp documentation and has not been confirmed against
+`login.hpc.nrw` yet.
+
+### Backend environment
+
+| Variable                 | Value                                                        |
+|--------------------------|--------------------------------------------------------------|
+| `KEYCLOAK_SERVER_URL`    | `<keycloak>`, exactly as it appears in the token issuer `<keycloak>/realms/<realm>` |
+| `KEYCLOAK_REALM_NAME`    | `<realm>` (case-sensitive)                                   |
+| `KEYCLOAK_CLIENT_ID`     | `moira-backend`                                              |
+| `KEYCLOAK_CLIENT_SECRET` | the client secret from Keycloak                              |
+| `OIDC_CALLBACK_URL`      | `<backend>/security/callback`                                |
+| `FRONTEND_URL`           | `<frontend>`                                                 |
+| `JWT_SECRET_KEY`         | random secret with at least 32 bytes                         |
+
+The backend sets its cookies with the `Secure` flag, so backend and frontend
+must be served over HTTPS.
