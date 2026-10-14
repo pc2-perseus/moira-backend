@@ -1,23 +1,26 @@
-# every model must be imported before it can be created
 from sqlalchemy import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
-import moira.features.org_units.datamodel  # noqa: F401
+import moira.features.org_units.datamodel  # noqa: F401 every model must be imported before it can be created
 from moira.internal.settings import Settings
+
+engine: Engine | None = None
 
 
 def get_database_engine() -> Engine:
-    return create_engine(
-        Settings().database_url, connect_args={"check_same_thread": False}
-    )
+    global engine
+    if not engine:
+        engine = create_engine(
+            Settings().database_url, connect_args={"check_same_thread": False}
+        )
+
+    return engine
 
 
 def create_datamodel():
-    engine = get_database_engine()
-    SQLModel.metadata.create_all(engine)
+    SQLModel.metadata.create_all(get_database_engine())
 
 
 def get_database_session():
-    engine = get_database_engine()
-    with Session(engine) as session:
+    with Session(get_database_engine()) as session:
         yield session
