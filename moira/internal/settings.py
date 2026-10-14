@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     jwt_secret_key: str
+    # how long is a JWT valid?
     jwt_lifetime_seconds: int = 3600
 
     # how long should a user be logged in?
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     keycloak_client_secret: str = "moira-dev-secret"
 
     frontend_url: str = "http://localhost:9090/"
+
+    database_url: str = "sqlite:///database.db"
 
     @field_validator("jwt_secret_key")
     @classmethod

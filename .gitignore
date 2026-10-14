@@ -3,3 +3,4 @@
 .idea
 *.html
 __pycache__
+database.db
