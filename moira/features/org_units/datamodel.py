@@ -29,7 +29,7 @@ class BetreiberStandort(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     short_code: str
-    id_for_cid: str
+    id_for_cid: str = Field(unique=True, index=True)
 
     allowed_nbs: list[NBS] = Relationship(
         back_populates="allowed_betreiberstandorte", link_model=NBSToBetreiberStandort
@@ -44,7 +44,7 @@ class NBS(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     short_code: str
-    id_for_cid: str
+    id_for_cid: str = Field(unique=True, index=True)
 
     allowed_betreiberstandorte: list[BetreiberStandort] = Relationship(
         back_populates="allowed_nbs", link_model=NBSToBetreiberStandort
@@ -60,7 +60,7 @@ class OrgUnit(SQLModel, table=True):
     nbs_id: int = Field(foreign_key="nbs.id")
     nbs: NBS = Relationship(back_populates="org_units")
     parent_id: int | None = Field(default=None, foreign_key="orgunit.id")
-    parent: OrgUnit | None = Relationship(
+    parent: OrgUnit = Relationship(
         back_populates="children",
         sa_relationship_kwargs={"remote_side": "OrgUnit.id"},
     )
