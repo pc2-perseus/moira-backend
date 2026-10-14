@@ -1,6 +1,11 @@
 from sqlmodel import Session, col, select
 
-from moira.features.org_units.datamodel import BetreiberStandort
+from moira.features.org_units.datamodel import (
+    NBS,
+    BetreiberStandort,
+    OrgUnit,
+    ResearchUnit,
+)
 
 
 class OrgUnitService:
@@ -20,3 +25,25 @@ class OrgUnitService:
             select(BetreiberStandort).where(col(BetreiberStandort.id).in_(ids))
         )
         return betreiber_standorte.all()
+
+    def get_nbs(self, id: int) -> NBS | None:
+        nbs = self._database_session.exec(select(NBS).where(NBS.id == id))
+        return nbs.first()
+
+    def get_org_units_for_nbs(self, nbs_id: int) -> list[OrgUnit]:
+        org_units = self._database_session.exec(
+            select(OrgUnit).where(OrgUnit.nbs_id == nbs_id)
+        )
+        return org_units.all()
+
+    def get_org_unit(self, id: int, nbs_id: int) -> OrgUnit | None:
+        org_unit = self._database_session.exec(
+            select(OrgUnit).where(OrgUnit.id == id, OrgUnit.nbs_id == nbs_id)
+        )
+        return org_unit.first()
+
+    def get_research_units_for_org_unit(self, org_unit_id: int) -> list[ResearchUnit]:
+        research_units = self._database_session.exec(
+            select(ResearchUnit).where(ResearchUnit.parent_id == org_unit_id)
+        )
+        return research_units.all()
