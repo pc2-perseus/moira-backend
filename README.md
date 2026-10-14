@@ -122,6 +122,21 @@ This environment is for local development. Its HTTP port binds to loopback,
 and its passwords and client secrets are intentionally public test values. Do
 not reuse them in a deployed environment.
 
+## Fixture data for manual testing
+
+`moira/internal/fixtures.py` fills the database with Betreiberstandorte, NBS,
+org units and research units that match the mock users above (the CIDs of
+their entitlements). The module docstring lists which user ends up with which
+scope.
+
+```sh
+JWT_SECRET_KEY=dev-secret-key-at-least-32-bytes-long uv run python -m moira.internal.fixtures
+```
+
+The settings require `JWT_SECRET_KEY`; use the same value and `DATABASE_URL`
+as the running app, otherwise the fixtures land in a different database.
+Running the command again is safe, existing entries are not duplicated.
+
 ## Production Keycloak configuration
 
 Placeholders: `<keycloak>`, `<backend>` and `<frontend>` are the public HTTPS
