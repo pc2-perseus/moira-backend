@@ -6,7 +6,6 @@ from moira.features.org_units.datamodel import (
     OrgUnit,
     ResearchUnit,
 )
-from moira.features.org_units.requestmodel import OrgUnitRequestModel
 
 
 class OrgUnitService:
