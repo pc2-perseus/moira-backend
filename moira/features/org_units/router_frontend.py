@@ -105,3 +105,55 @@ def create_research_unit(
         research_unit, update={"nbs_id": user_scope.nbs_id}
     )
     return orgunit_service.create_research_unit(research_unit_db)
+
+
+@router.put("/org_units/{org_unit_id}")
+def update_org_unit(
+    org_unit_id: int,
+    org_unit: OrgUnitRequestModel,
+    user_scope: Annotated[UserScope, Depends(get_user_scope)],
+    orgunit_service: Annotated[OrgUnitService, Depends(generate_orgunit_service)],
+):
+    # the org unit must belong to the NBS of the user
+    org_unit_db = orgunit_service.get_org_unit(org_unit_id, user_scope.nbs_id)
+    if org_unit_db is None:
+        raise HTTPException(status_code=404, detail="Org unit not found")
+
+    # check if parent exists and belongs to the NBS of the user
+    if org_unit.parent_id is not None:
+        if org_unit.parent_id == org_unit_id:
+            raise HTTPException(
+                status_code=400, detail="Org unit cannot be its own parent"
+            )
+        parent = orgunit_service.get_org_unit(org_unit.parent_id, user_scope.nbs_id)
+        if parent is None:
+            raise HTTPException(status_code=404, detail="Parent org unit not found")
+
+    return orgunit_service.update_org_unit(org_unit_db, org_unit.model_dump())
+
+
+@router.put("/org_units/research_units/{research_unit_id}")
+def update_research_unit(
+    research_unit_id: int,
+    research_unit: ResearchUnitRequestModel,
+    user_scope: Annotated[UserScope, Depends(get_user_scope)],
+    orgunit_service: Annotated[OrgUnitService, Depends(generate_orgunit_service)],
+):
+    # the research unit must belong to the NBS of the user
+    research_unit_db = orgunit_service.get_research_unit(
+        research_unit_id, user_scope.nbs_id
+    )
+    if research_unit_db is None:
+        raise HTTPException(status_code=404, detail="Research unit not found")
+
+    # check if parent exists and belongs to the NBS of the user
+    if research_unit.parent_id is not None:
+        parent = orgunit_service.get_org_unit(
+            research_unit.parent_id, user_scope.nbs_id
+        )
+        if parent is None:
+            raise HTTPException(status_code=404, detail="Parent org unit not found")
+
+    return orgunit_service.update_research_unit(
+        research_unit_db, research_unit.model_dump()
+    )

@@ -57,3 +57,27 @@ class OrgUnitService:
         self._database_session.add(research_unit)
         self._database_session.commit()
         return research_unit
+
+    def get_research_unit(self, id: int, nbs_id: int) -> ResearchUnit | None:
+        research_unit = self._database_session.exec(
+            select(ResearchUnit).where(
+                ResearchUnit.id == id, ResearchUnit.nbs_id == nbs_id
+            )
+        )
+        return research_unit.first()
+
+    def update_org_unit(self, org_unit: OrgUnit, data: dict) -> OrgUnit:
+        org_unit.sqlmodel_update(data)
+        self._database_session.add(org_unit)
+        self._database_session.commit()
+        self._database_session.refresh(org_unit)
+        return org_unit
+
+    def update_research_unit(
+        self, research_unit: ResearchUnit, data: dict
+    ) -> ResearchUnit:
+        research_unit.sqlmodel_update(data)
+        self._database_session.add(research_unit)
+        self._database_session.commit()
+        self._database_session.refresh(research_unit)
+        return research_unit
