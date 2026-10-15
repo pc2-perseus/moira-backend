@@ -1,6 +1,7 @@
 from sqlalchemy import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
+import moira.features.api_keys.datamodel # noqa: F401 every model must be imported before it can be created
 import moira.features.org_units.datamodel  # noqa: F401 every model must be imported before it can be created
 from moira.internal.settings import Settings
 

@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     # how long should a user be logged in?
     session_max_seconds: int = 60 * 60 * 8
 
+    # how long is an API key valid?
+    api_key_lifetime_days: int = 365
+
     # OpenID Connect callback URL which Keucloak will call after login
     oidc_callback_url: str = "http://localhost:9090/security/callback"
 
