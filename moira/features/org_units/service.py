@@ -6,6 +6,7 @@ from moira.features.org_units.datamodel import (
     OrgUnit,
     ResearchUnit,
 )
+from moira.features.org_units.requestmodel import OrgUnitRequestModel
 
 
 class OrgUnitService:
@@ -47,3 +48,13 @@ class OrgUnitService:
             select(ResearchUnit).where(ResearchUnit.parent_id == org_unit_id)
         )
         return research_units.all()
+
+    def create_org_unit(self, org_unit: OrgUnit) -> OrgUnit:
+        self._database_session.add(org_unit)
+        self._database_session.commit()
+        return org_unit
+
+    def create_research_unit(self, research_unit: ResearchUnit) -> ResearchUnit:
+        self._database_session.add(research_unit)
+        self._database_session.commit()
+        return research_unit
