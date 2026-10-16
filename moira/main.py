@@ -8,6 +8,7 @@ from moira.features.org_units.router_frontend import router as frontend_orgunits
 from moira.features.security.router import router as security_router
 from moira.features.security.user import get_user_scope
 from moira.internal.database import create_datamodel
+from moira.internal.settings import Settings
 
 
 @asynccontextmanager
@@ -17,7 +18,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, root_path=Settings().root_path)
 # include subrouter
 app.include_router(security_router)
 

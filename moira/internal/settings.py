@@ -25,6 +25,11 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///database.db"
 
+    # URL prefix under which a reverse proxy serves the backend (e.g. "/api").
+    # The proxy strips the prefix; FastAPI needs it to build the correct
+    # OpenAPI URL for the Swagger UI. Empty if served without a prefix.
+    root_path: str = ""
+
     @field_validator("jwt_secret_key")
     @classmethod
     def _check_jwt_secret_key(cls, v: str) -> str:

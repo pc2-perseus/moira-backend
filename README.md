@@ -198,6 +198,7 @@ from the RegApp documentation and has not been confirmed against
 | `OIDC_CALLBACK_URL`      | `<backend>/security/callback`                                |
 | `FRONTEND_URL`           | `<frontend>`                                                 |
 | `JWT_SECRET_KEY`         | random secret with at least 32 bytes                         |
+| `ROOT_PATH`              | optional; prefix of the reverse proxy, e.g. `/api` (the proxy must strip it) |
 
 The backend sets its cookies with the `Secure` flag, so backend and frontend
 must be served over HTTPS.
