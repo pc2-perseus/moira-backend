@@ -89,6 +89,29 @@ class OrgUnitService:
             NBSToBetreiberStandort.betreiberstandort_id == betreiberstandort_id
         )
 
+    def get_nbs_for_betreiberstandort(self, betreiberstandort_id: int) -> list[NBS]:
+        nbs = self._database_session.exec(
+            select(NBS).where(
+                col(NBS.id).in_(
+                    self._nbs_ids_for_betreiberstandort(betreiberstandort_id)
+                )
+            )
+        )
+        return nbs.all()
+
+    def get_nbs_by_id_for_betreiberstandort(
+        self, id: int, betreiberstandort_id: int
+    ) -> NBS | None:
+        nbs = self._database_session.exec(
+            select(NBS).where(
+                NBS.id == id,
+                col(NBS.id).in_(
+                    self._nbs_ids_for_betreiberstandort(betreiberstandort_id)
+                ),
+            )
+        )
+        return nbs.first()
+
     def get_org_units_for_betreiberstandort(
         self, betreiberstandort_id: int
     ) -> list[OrgUnit]:

@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI
 
+from moira.features.api_keys.auth import get_api_key_scope
+from moira.features.org_units.router_api import router as api_orgunits_router
 from moira.features.org_units.router_frontend import router as frontend_orgunits_router
 from moira.features.security.router import router as security_router
 from moira.features.security.user import get_user_scope
@@ -21,8 +23,11 @@ app.include_router(security_router)
 
 frontend_router = APIRouter(prefix="/frontend", dependencies=[Depends(get_user_scope)])
 frontend_router.include_router(frontend_orgunits_router)
-
 app.include_router(frontend_router)
+
+api_router = APIRouter(prefix="/api", dependencies=[Depends(get_api_key_scope)])
+api_router.include_router(api_orgunits_router)
+app.include_router(api_router)
 
 
 @app.get("/")
