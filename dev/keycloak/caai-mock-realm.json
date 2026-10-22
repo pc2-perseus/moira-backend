@@ -210,6 +210,27 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "staff-multi",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-multi@example.com",
+      "firstName": "Multi",
+      "lastName": "NBS",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "moira-password",
+          "temporary": false
+        }
+      ],
+      "attributes": {
+        "eduperson_entitlement": [
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000043-3:rname=hpc_support_staff:cid=02-01-000000:cname=Uni-Siegen-HPC-Support",
+          "urn:geant:dfn.de:idm.nrw:uni-muenster:contextrole:rid=10000043-3:rname=hpc_support_staff:cid=01-02-000000:cname=Uni-Muenster-HPC-Support"
+        ]
+      }
     }
   ],
   "components": {

@@ -1,12 +1,14 @@
+from typing import Annotated
+
+from fastapi import Depends
 from sqlmodel import Session, col, select
 
-from moira.features.org_units.datamodel import (
-    NBS,
-    BetreiberStandort,
-    NBSToBetreiberStandort,
-    OrgUnit,
-    ResearchUnit,
-)
+from moira.features.nbs.datamodel import NBS
+from moira.features.nbs.service import nbs_ids_for_betreiberstandort
+from moira.features.org_units.datamodel import OrgUnit
+from moira.features.org_units.responsemodel import OrgUnitRead
+from moira.internal.database import get_database_session
+from moira.internal.hierarchy import Hierarchy, build_hierarchy
 
 
 class OrgUnitService:
@@ -14,22 +16,6 @@ class OrgUnitService:
 
     def __init__(self, db_session: Session):
         self._database_session = db_session
-
-    def get_betreiberstandort(self, id: int) -> BetreiberStandort | None:
-        betreiber_standort = self._database_session.exec(
-            select(BetreiberStandort).where(BetreiberStandort.id == id)
-        )
-        return betreiber_standort.first()
-
-    def get_betreiberstandorte(self, ids: list[int]) -> list[BetreiberStandort]:
-        betreiber_standorte = self._database_session.exec(
-            select(BetreiberStandort).where(col(BetreiberStandort.id).in_(ids))
-        )
-        return betreiber_standorte.all()
-
-    def get_nbs(self, id: int) -> NBS | None:
-        nbs = self._database_session.exec(select(NBS).where(NBS.id == id))
-        return nbs.first()
 
     def get_org_units_for_nbs(self, nbs_id: int) -> list[OrgUnit]:
         org_units = self._database_session.exec(
@@ -43,29 +29,33 @@ class OrgUnitService:
         )
         return org_unit.first()
 
-    def get_research_units_for_org_unit(self, org_unit_id: int) -> list[ResearchUnit]:
-        research_units = self._database_session.exec(
-            select(ResearchUnit).where(ResearchUnit.parent_id == org_unit_id)
-        )
-        return research_units.all()
+    def _hierarchy(self, nbs_id: int) -> Hierarchy:
+        site = self._database_session.get(NBS, nbs_id)
+        assert site is not None
+        return build_hierarchy(self._database_session, [site])
+
+    def get_org_unit_trees(self, nbs_id: int) -> list[OrgUnitRead]:
+        return self._hierarchy(nbs_id).nbs[0].org_units
+
+    def get_org_unit_tree(self, org_unit: OrgUnit) -> OrgUnitRead:
+        return self._hierarchy(org_unit.nbs_id).org_units[org_unit.id]
+
+    def parent_creates_cycle(self, id: int, parent_id: int, nbs_id: int) -> bool:
+        parents = {org.id: org.parent_id for org in self.get_org_units_for_nbs(nbs_id)}
+        visited = {id}
+        ancestor = parent_id
+        while ancestor is not None:
+            if ancestor in visited:
+                return True
+            visited.add(ancestor)
+            ancestor = parents.get(ancestor)
+        return False
 
     def create_org_unit(self, org_unit: OrgUnit) -> OrgUnit:
         self._database_session.add(org_unit)
         self._database_session.commit()
+        self._database_session.refresh(org_unit)
         return org_unit
-
-    def create_research_unit(self, research_unit: ResearchUnit) -> ResearchUnit:
-        self._database_session.add(research_unit)
-        self._database_session.commit()
-        return research_unit
-
-    def get_research_unit(self, id: int, nbs_id: int) -> ResearchUnit | None:
-        research_unit = self._database_session.exec(
-            select(ResearchUnit).where(
-                ResearchUnit.id == id, ResearchUnit.nbs_id == nbs_id
-            )
-        )
-        return research_unit.first()
 
     def update_org_unit(self, org_unit: OrgUnit, data: dict) -> OrgUnit:
         org_unit.sqlmodel_update(data)
@@ -74,64 +64,20 @@ class OrgUnitService:
         self._database_session.refresh(org_unit)
         return org_unit
 
-    def update_research_unit(
-        self, research_unit: ResearchUnit, data: dict
-    ) -> ResearchUnit:
-        research_unit.sqlmodel_update(data)
-        self._database_session.add(research_unit)
-        self._database_session.commit()
-        self._database_session.refresh(research_unit)
-        return research_unit
-
-    def _nbs_ids_for_betreiberstandort(self, betreiberstandort_id: int):
-        # NBS which have a relation to the Betreiberstandort
-        return select(NBSToBetreiberStandort.nbs_id).where(
-            NBSToBetreiberStandort.betreiberstandort_id == betreiberstandort_id
-        )
-
-    def get_nbs_for_betreiberstandort(self, betreiberstandort_id: int) -> list[NBS]:
-        nbs = self._database_session.exec(
-            select(NBS).where(
-                col(NBS.id).in_(
-                    self._nbs_ids_for_betreiberstandort(betreiberstandort_id)
-                )
-            )
-        )
-        return nbs.all()
-
-    def get_nbs_by_id_for_betreiberstandort(
-        self, id: int, betreiberstandort_id: int
-    ) -> NBS | None:
-        nbs = self._database_session.exec(
-            select(NBS).where(
-                NBS.id == id,
-                col(NBS.id).in_(
-                    self._nbs_ids_for_betreiberstandort(betreiberstandort_id)
-                ),
-            )
-        )
-        return nbs.first()
-
     def get_org_units_for_betreiberstandort(
         self, betreiberstandort_id: int
     ) -> list[OrgUnit]:
         org_units = self._database_session.exec(
             select(OrgUnit).where(
                 col(OrgUnit.nbs_id).in_(
-                    self._nbs_ids_for_betreiberstandort(betreiberstandort_id)
+                    nbs_ids_for_betreiberstandort(betreiberstandort_id)
                 )
             )
         )
         return org_units.all()
 
-    def get_research_units_for_betreiberstandort(
-        self, betreiberstandort_id: int
-    ) -> list[ResearchUnit]:
-        research_units = self._database_session.exec(
-            select(ResearchUnit).where(
-                col(ResearchUnit.nbs_id).in_(
-                    self._nbs_ids_for_betreiberstandort(betreiberstandort_id)
-                )
-            )
-        )
-        return research_units.all()
+
+def generate_orgunit_service(
+    db_session: Annotated[Session, Depends(get_database_session)],
+) -> OrgUnitService:
+    return OrgUnitService(db_session)

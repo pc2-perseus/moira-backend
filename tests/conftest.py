@@ -8,11 +8,9 @@ import pytest
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
-from moira.features.org_units.datamodel import (
-    NBS,
-    BetreiberStandort,
-    NBSToBetreiberStandort,
-)
+from moira.features.betreiberstandorte.datamodel import BetreiberStandort
+from moira.features.nbs.datamodel import NBS
+from moira.internal.links import NBSToBetreiberStandort
 
 
 @pytest.fixture

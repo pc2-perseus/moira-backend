@@ -36,8 +36,7 @@ def _create_jwt(now: datetime, auth_time: datetime | None = None) -> str:
         sub="user-id",
         name="Stella Siegen",
         email="staff-siegen@example.com",
-        nbs="01",
-        betreiberstandort=["01", "02"],
+        nbs_access={"01": ["01", "02"]},
         auth_time=auth_time,
         now=now,
     )
@@ -64,8 +63,7 @@ def test_create_and_decode_jwt():
     assert payload.sub == "user-id"
     assert payload.name == "Stella Siegen"
     assert payload.email == "staff-siegen@example.com"
-    assert payload.nbs == "01"
-    assert payload.betreiberstandort == ["01", "02"]
+    assert payload.nbs_access == {"01": ["01", "02"]}
     assert payload.iat == now
     assert payload.exp == now + _lifetime()
     assert payload.auth_time == int(now.timestamp())
@@ -181,10 +179,11 @@ def test_me_returns_user():
 
     assert response.status_code == 200
     assert response.json() == {
-        "name": "Stella Siegen",
-        "email": "staff-siegen@example.com",
-        "nbs": "01",
-        "betreiberstandorte": ["01", "02"],
+        "user": {
+            "name": "Stella Siegen",
+            "email": "staff-siegen@example.com",
+            "nbs_access": {"01": ["01", "02"]},
+        }
     }
 
 

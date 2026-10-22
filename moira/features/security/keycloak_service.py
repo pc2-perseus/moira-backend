@@ -71,11 +71,14 @@ class KeycloakService:
     def get_logout_url(self, post_logout_redirect_uri: str, id_token: str = "") -> str:
         logout_url = self._keycloak_openid.well_known()["end_session_endpoint"]
 
-        returned_url = f"{logout_url}?client_id={Settings().keycloak_client_id}&post_logout_redirect_uri={post_logout_redirect_uri}"
+        parameters = {
+            "client_id": self.client_id,
+            "post_logout_redirect_uri": post_logout_redirect_uri,
+        }
 
         if id_token != "":
             # if we want to get rid of the Keycloak "are you sure you want to log out" screen
             # we can save the id_token in a cookie and add it here.
-            returned_url = f"{returned_url}&id_token_hint={id_token}"
+            parameters["id_token_hint"] = id_token
 
-        return returned_url
+        return f"{logout_url}?{urlencode(parameters)}"

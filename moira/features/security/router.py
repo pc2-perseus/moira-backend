@@ -14,6 +14,7 @@ from moira.features.security.entitlements import (
 )
 from moira.features.security.jwt import create_jwt, remove_jwt_cookie, set_jwt_cookie
 from moira.features.security.keycloak_service import KeycloakService
+from moira.features.security.responsemodel import UserResponse
 from moira.features.security.user import User, get_current_user
 from moira.internal.settings import Settings
 
@@ -36,7 +37,7 @@ def generate_keycloak_service() -> KeycloakService:
     )
 
 
-@router.get("/login")
+@router.get("/login", response_class=RedirectResponse, status_code=307)
 def login(
     keycloak: Annotated[KeycloakService, Depends(generate_keycloak_service)],
     keycloak_idp_hint="caai",
@@ -73,7 +74,7 @@ def login(
     return response
 
 
-@router.get("/callback")
+@router.get("/callback", response_class=RedirectResponse, status_code=307)
 def login_callback(
     request: Request,
     keycloak: Annotated[KeycloakService, Depends(generate_keycloak_service)],
@@ -116,8 +117,12 @@ def login_callback(
         sub=claims["sub"],
         name=f"{claims['given_name']} {claims['family_name']}",
         email=claims["email"],
-        nbs=staff_entitlements[0].nbs,
-        betreiberstandort=sorted({ent.betreiberstandort for ent in staff_entitlements}),
+        nbs_access={
+            nbs: sorted(
+                {ent.betreiberstandort for ent in staff_entitlements if ent.nbs == nbs}
+            )
+            for nbs in sorted({ent.nbs for ent in staff_entitlements})
+        },
     )
 
     response = RedirectResponse(url=Settings().frontend_url)
@@ -134,12 +139,12 @@ def login_callback(
 
 
 @router.get("/me")
-def me(user: Annotated[User, Depends(get_current_user)]) -> User:
-    return user
+def me(user: Annotated[User, Depends(get_current_user)]) -> UserResponse:
+    return UserResponse(user=user)
 
 
-@router.post("/logout")
-@router.get("/logout")
+@router.post("/logout", response_class=RedirectResponse, status_code=303)
+@router.get("/logout", response_class=RedirectResponse, status_code=303)
 def logout(
     keycloak: Annotated[KeycloakService, Depends(generate_keycloak_service)],
 ) -> RedirectResponse:

@@ -5,11 +5,10 @@ from fastapi import HTTPException
 
 from moira.features.api_keys.auth import get_api_key_scope
 from moira.features.api_keys.service import ApiKeyService
-from moira.features.org_units.datamodel import (
-    OrgUnit,
-    ResearchUnit,
-)
+from moira.features.org_units.datamodel import OrgUnit
 from moira.features.org_units.service import OrgUnitService
+from moira.features.research_units.datamodel import ResearchUnit
+from moira.features.research_units.service import ResearchUnitService
 
 
 def test_key_is_valid_for_one_year(database_session, data):
@@ -64,8 +63,12 @@ def test_units_of_all_nbs_related_to_betreiberstandort(database_session, data):
     units = {}
     for nbs in ("nbs_01", "nbs_02"):
         org_unit = OrgUnit(name=f"O-{nbs}", short_code="O", nbs_id=data[nbs])
-        research_unit = ResearchUnit(name=f"R-{nbs}", short_code="R", nbs_id=data[nbs])
-        database_session.add_all([org_unit, research_unit])
+        database_session.add(org_unit)
+        database_session.flush()
+        research_unit = ResearchUnit(
+            name=f"R-{nbs}", short_code="R", nbs_id=data[nbs], parent_id=org_unit.id
+        )
+        database_session.add(research_unit)
         units[nbs] = (org_unit, research_unit)
     database_session.commit()
 
@@ -75,7 +78,10 @@ def test_units_of_all_nbs_related_to_betreiberstandort(database_session, data):
         o.name for o in service.get_org_units_for_betreiberstandort(data["bs_01"])
     ] == ["O-nbs_01"]
     assert [
-        r.name for r in service.get_research_units_for_betreiberstandort(data["bs_01"])
+        r.name
+        for r in ResearchUnitService(
+            database_session
+        ).get_research_units_for_betreiberstandort(data["bs_01"])
     ] == ["R-nbs_01"]
     assert [
         o.name for o in service.get_org_units_for_betreiberstandort(data["bs_03"])
@@ -89,4 +95,9 @@ def test_betreiberstandort_without_nbs_sees_nothing(database_session, data):
     service = OrgUnitService(database_session)
 
     assert service.get_org_units_for_betreiberstandort(9999) == []
-    assert service.get_research_units_for_betreiberstandort(9999) == []
+    assert (
+        ResearchUnitService(database_session).get_research_units_for_betreiberstandort(
+            9999
+        )
+        == []
+    )

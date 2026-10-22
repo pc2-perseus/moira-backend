@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     keycloak_client_id: str = "moira-backend"
     keycloak_client_secret: str = "moira-dev-secret"
 
-    frontend_url: str = "http://localhost:9090/"
+    frontend_url: str = "http://localhost:5173/"
 
     database_url: str = "sqlite:///database.db"
 

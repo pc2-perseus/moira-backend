@@ -7,6 +7,7 @@ CIDs have the form <betreiberstandort>-<nbs>-<project>:
 |-----------------|--------------------------------|--------------------------------------------------|
 | staff-siegen    | 01-01-000000, 02-01-000000     | NBS 01 (Siegen) with Betreiberstandorte 01 + 02  |
 | staff-muenster  | 01-02-000000                   | NBS 02 (Münster) with Betreiberstandort 01       |
+| staff-multi     | 02-01-000000, 01-02-000000     | NBS 01 with Betreiberstandort 02; NBS 02 with 01 |
 | pi-siegen       | 01-01-000001 (no staff role)   | NBS 01 (Siegen), project 000001                  |
 | no-entitlements | -                              | not allowed in, no data                          |
 
@@ -15,15 +16,12 @@ Run with `uv run python -m moira.internal.fixtures`. Running it again is safe.
 
 from sqlmodel import Session, select
 
-from moira.features.org_units.datamodel import (
-    NBS,
-    BetreiberStandort,
-    NBSToBetreiberStandort,
-    OrgUnit,
-    ResearchUnit,
-    ResearchUnitToBetreiberStandort,
-)
+from moira.features.betreiberstandorte.datamodel import BetreiberStandort
+from moira.features.nbs.datamodel import NBS
+from moira.features.org_units.datamodel import OrgUnit
+from moira.features.research_units.datamodel import ResearchUnit
 from moira.internal.database import create_datamodel, get_database_engine
+from moira.internal.links import NBSToBetreiberStandort, ResearchUnitToBetreiberStandort
 
 
 def load_fixtures(session: Session) -> None:
@@ -143,7 +141,7 @@ def _get_or_create_research_unit(
     nbs: NBS,
     name: str,
     short_code: str,
-    parent: OrgUnit | None = None,
+    parent: OrgUnit,
 ) -> ResearchUnit:
     assert nbs.id is not None
     entry = session.exec(
@@ -156,7 +154,7 @@ def _get_or_create_research_unit(
             name=name,
             short_code=short_code,
             nbs_id=nbs.id,
-            parent_id=parent.id if parent else None,
+            parent_id=parent.id,
         )
         session.add(entry)
         session.flush()

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from moira.internal.settings import Settings
 
@@ -18,16 +18,14 @@ class TokenPayload(BaseModel):
     auth_time: int  # when did the user first login?
     name: str
     email: str
-    nbs: str
-    betreiberstandort: list[str] | None = None
+    nbs_access: dict[str, list[str]]
 
 
 def create_jwt(
     sub: str,
     name: str,
     email: str,
-    nbs: str,
-    betreiberstandort: list[str],
+    nbs_access: dict[str, list[str]],
     auth_time: datetime | None = None,
     now: datetime | None = None,
 ) -> str:
@@ -49,8 +47,7 @@ def create_jwt(
         auth_time=int(auth_time.timestamp()),
         name=name,
         email=email,
-        nbs=nbs,
-        betreiberstandort=betreiberstandort,
+        nbs_access=nbs_access,
     )
     token = jwt.encode(
         payload.model_dump(), Settings().jwt_secret_key, algorithm=ALGORITHM
@@ -66,7 +63,10 @@ def decode_jwt(token: str) -> TokenPayload:
         issuer="moira",
         options={"require": ["exp", "iat", "sub"]},
     )
-    return TokenPayload(**payload)
+    try:
+        return TokenPayload(**payload)
+    except ValidationError as error:
+        raise jwt.InvalidTokenError("Invalid session claims") from error
 
 
 def renew_jwt(payload: TokenPayload, now: datetime | None = None) -> str | None:
@@ -87,8 +87,7 @@ def renew_jwt(payload: TokenPayload, now: datetime | None = None) -> str | None:
         sub=payload.sub,
         name=payload.name,
         email=payload.email,
-        nbs=payload.nbs,
-        betreiberstandort=payload.betreiberstandort or [],
+        nbs_access=payload.nbs_access,
         auth_time=auth_time,
         now=now,
     )
