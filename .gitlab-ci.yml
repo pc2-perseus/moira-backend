@@ -26,6 +26,18 @@ ruff-format:
 pytest:
   stage: test
   image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+  variables:
+    DBMATE_VERSION: "2.37.0"
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+    - |
+      case "$(uname -m)" in
+        x86_64) dbmate_arch=amd64 ;;
+        aarch64|arm64) dbmate_arch=arm64 ;;
+        *) echo "Unsupported dbmate architecture"; exit 1 ;;
+      esac
+      curl -fsSL --retry 3 "https://github.com/amacneil/dbmate/releases/download/v${DBMATE_VERSION}/dbmate-linux-${dbmate_arch}" -o /usr/local/bin/dbmate
+      chmod +x /usr/local/bin/dbmate
   script:
     - uv sync --frozen
     - uv run pytest

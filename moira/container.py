@@ -1,0 +1,111 @@
+from dependency_injector.containers import DeclarativeContainer, WiringConfiguration
+from dependency_injector.providers import (
+    ContextLocalResource,
+    ContextLocalSingleton,
+    Factory,
+    Provider,
+    Resource,
+    Singleton,
+)
+from sqlmodel import Session
+
+from moira.db.database import Database, database_lifecycle
+from moira.db.session import request_session
+from moira.repositories.betreiberstandort import BetreiberStandortRepository
+from moira.repositories.nbs import NBSRepository
+from moira.repositories.org_unit import OrgUnitRepository
+from moira.repositories.research_unit import ResearchUnitRepository
+from moira.services import (
+    EntitlementService,
+    JWTService,
+    KeycloakService,
+    LoginService,
+    NBSService,
+    ParentValidationService,
+    RequestService,
+    Security,
+    SettingsService,
+    TransactionService,
+)
+from moira.services.jwt.pyjwt import PyJWTService
+from moira.services.keycloak.keycloak import KeycloakOpenIDService
+from moira.services.nbs.repository import RepositoryNBSService
+from moira.services.oidc.keycloak import (
+    HPCNRWEntitlementService,
+    KeycloakOIDCLoginService,
+    OIDCTransactionService,
+)
+from moira.services.parent_validation.repository import (
+    RepositoryParentValidationService,
+)
+from moira.services.request.starlette import StarletteRequestService
+from moira.services.security.jwt import JwtSecurity
+from moira.services.settings.pydantic import PydanticSettingsService
+
+
+class Container(DeclarativeContainer):
+    wiring_config = WiringConfiguration(packages=[".api.endpoints"])
+
+    # Core services
+    settings_service: Provider[SettingsService] = Singleton(PydanticSettingsService)
+    database: Provider[Database] = Singleton(
+        Database, url=settings_service.provided.get.call(env="DATABASE_URL")
+    )
+    database_lifecycle: Provider[Database] = Resource(
+        database_lifecycle, database=database
+    )
+    request_service: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
+        StarletteRequestService
+    )
+    session_factory: Provider[Session] = Factory(Session, bind=database.provided.engine)
+    session = ContextLocalResource(
+        request_session, session_factory=session_factory.provider
+    )
+
+    # Repositories
+    nbs_repository: Provider[NBSRepository] = Factory(NBSRepository, session=session)
+    betreiberstandort_repository: Provider[BetreiberStandortRepository] = Factory(
+        BetreiberStandortRepository, session=session
+    )
+    org_unit_repository: Provider[OrgUnitRepository] = Factory(
+        OrgUnitRepository, session=session
+    )
+    research_unit_repository: Provider[ResearchUnitRepository] = Factory(
+        ResearchUnitRepository, session=session
+    )
+    # Auth services
+    jwt_service: Provider[JWTService] = Singleton(
+        PyJWTService,
+        settings=settings_service,
+    )
+    security: ContextLocalSingleton[Security] = ContextLocalSingleton(
+        JwtSecurity, jwt_service=jwt_service, request_service=request_service
+    )
+    transaction_service: Provider[TransactionService] = Singleton(
+        OIDCTransactionService, settings=settings_service
+    )
+    keycloak_service: Provider[KeycloakService] = Factory(
+        KeycloakOpenIDService,
+        settings=settings_service,
+    )
+    entitlement_service: Provider[EntitlementService] = Factory(
+        HPCNRWEntitlementService
+    )
+    login_service: Provider[LoginService] = Factory(
+        KeycloakOIDCLoginService,
+        settings=settings_service,
+        jwt_service=jwt_service,
+        transactions=transaction_service,
+        keycloak=keycloak_service,
+        entitlements=entitlement_service,
+    )
+
+    # Business services
+    nbs_service: Provider[NBSService] = Factory(
+        RepositoryNBSService,
+        repository=nbs_repository,
+    )
+    parent_validation_service: Provider[ParentValidationService] = Factory(
+        RepositoryParentValidationService,
+        repository=org_unit_repository,
+    )

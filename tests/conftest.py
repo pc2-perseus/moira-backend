@@ -1,30 +1,111 @@
-import os
-
-# do not depend on the environment of the machine running the tests;
-# set at import time because moira reads the settings when it is imported
-os.environ["JWT_SECRET_KEY"] = "test-secret-key-with-at-least-32-bytes"
+import shutil
+import subprocess
+from pathlib import Path
+from urllib.parse import quote
 
 import pytest
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from fastapi.testclient import TestClient
+from sqlmodel import Session
 
-from moira.features.betreiberstandorte.datamodel import BetreiberStandort
-from moira.features.nbs.datamodel import NBS
-from moira.internal.links import NBSToBetreiberStandort
+from moira.container import Container
+from moira.db.database import Database, sqlalchemy_url
+from moira.models import NBS, BetreiberStandort, NBSToBetreiberStandort
+from moira.services import SettingsService
+from tests import PROJECT_ROOT
+from tests.services.settings.helper import StaticSettingsService
+
+# Keep collection and in-process tests independent of a developer's .env.
+with Container.settings_service.override(StaticSettingsService()):
+    from moira.main import app as application
+
+application_container = application.state.container
+
+
+@pytest.fixture(scope="session")
+def dbmate():
+    executable = shutil.which("dbmate")
+    if executable is None:
+        pytest.fail(
+            "dbmate is required for tests; see the README installation instructions"
+        )
+    migrations = PROJECT_ROOT / "db" / "migrations"
+
+    def run(database: Path):
+        return subprocess.run(
+            [
+                executable,
+                "--url",
+                f"sqlite:{quote(str(database.resolve()), safe='/')}",
+                "--migrations-dir",
+                str(migrations),
+                "--no-dump-schema",
+                "up",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    return run
 
 
 @pytest.fixture
-def database_session():
-    # StaticPool: all sessions share the same in-memory database
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+def settings(tmp_path) -> SettingsService:
+    return StaticSettingsService(
+        values={
+            "DATABASE_URL": f"sqlite:{quote(str(tmp_path / 'database.db'), safe='/')}",
+        }
     )
-    SQLModel.metadata.create_all(engine)
 
-    with Session(engine) as session:
+
+@pytest.fixture
+def database(settings, dbmate):
+    url = settings.get(env="DATABASE_URL")
+    dbmate(Path(sqlalchemy_url(url).database))
+    return Database(url=url)
+
+
+@pytest.fixture
+def container(settings, database):
+    try:
+        with (
+            application_container.reset_singletons(),
+            application_container.settings_service.override(settings),
+            application_container.database.override(database),
+        ):
+            yield application_container
+    finally:
+        application_container.session.shutdown()
+        application_container.security.reset()
+        application_container.request_service.reset()
+        application_container.unwire()
+
+
+@pytest.fixture
+def app(container):
+    with TestClient(application):
+        yield application
+
+
+@pytest.fixture
+def database_session(database, app):
+    with database.session() as session:
         yield session
+
+
+@pytest.fixture
+def client(app):
+    client = TestClient(app)
+    try:
+        yield client
+    finally:
+        client.close()
+
+
+@pytest.fixture
+def nbs_service(app, database_session):
+    with app.state.container.session.override(database_session):
+        return app.state.container.nbs_service()
 
 
 @pytest.fixture

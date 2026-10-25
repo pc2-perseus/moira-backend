@@ -1,0 +1,42 @@
+import json
+from argparse import ArgumentParser, Namespace
+from datetime import UTC, datetime, timedelta
+
+from moira.cli import Command
+from moira.schemas import Token
+from moira.services import JWTService, SettingsService
+
+
+class TokenCommand(Command):
+    description = "Generate a Moira JWT"
+
+    @staticmethod
+    def configure_parser(parser: ArgumentParser) -> None:
+        parser.add_argument("--subject", required=True)
+        parser.add_argument("--name", required=True)
+        parser.add_argument("--email", required=True)
+        parser.add_argument(
+            "--nbs-access",
+            required=True,
+            type=json.loads,
+            help='NBS-to-provider grants as JSON, e.g. {"01": ["01", "02"]}',
+        )
+
+    def execute(self, arguments: Namespace) -> None:
+        settings: SettingsService = self.container.settings_service()
+        now = datetime.now(UTC)
+        token = Token(
+            sub=arguments.subject.strip(),
+            name=arguments.name.strip(),
+            email=arguments.email.strip(),
+            nbs_access=arguments.nbs_access,
+            iat=now,
+            exp=now + timedelta(days=settings.get(env="SERVICE_TOKEN_LIFETIME_DAYS")),
+            auth_time=int(now.timestamp()),
+        )
+        jwt_service: JWTService = self.container.jwt_service()
+        print(jwt_service.create_jwt(token=token))
+
+
+if __name__ == "__main__":
+    TokenCommand.main()

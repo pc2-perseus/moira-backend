@@ -1,0 +1,229 @@
+"""
+Fixture data for manual testing, matching the mock users in dev/keycloak/caai-mock-realm.json.
+
+CIDs have the form <betreiberstandort>-<nbs>-<project>:
+
+| User            | CID(s)                         | Resulting scope                                  |
+|-----------------|--------------------------------|--------------------------------------------------|
+| staff-siegen    | 01-01-000000, 02-01-000000     | NBS 01 (Siegen) with Betreiberstandorte 01 + 02  |
+| staff-muenster  | 01-02-000000                   | NBS 02 (Münster) with Betreiberstandort 01       |
+| staff-multi     | 02-01-000000, 01-02-000000     | NBS 01 with Betreiberstandort 02; NBS 02 with 01 |
+| pi-siegen       | 01-01-000001 (no staff role)   | NBS 01 (Siegen), project 000001                  |
+| no-entitlements | -                              | not allowed in, no data                          |
+
+Run with `uv run python -m moira.cli.fixture`. Running it again is safe.
+"""
+
+from argparse import Namespace
+
+from sqlmodel import Session, select
+
+from moira.cli import Command
+from moira.models import (
+    NBS,
+    BetreiberStandort,
+    NBSToBetreiberStandort,
+    OrgUnit,
+    ResearchUnit,
+    ResearchUnitToBetreiberStandort,
+)
+
+
+def load_fixtures(session: Session) -> None:
+    # Betreiberstandorte (Tier-3 providers)
+    bs_alpha = _get_or_create_betreiberstandort(
+        session=session,
+        id_for_cid="01",
+        name="Test-Betreiber Alpha",
+        short_code="ALPHA",
+    )
+    bs_beta = _get_or_create_betreiberstandort(
+        session=session, id_for_cid="02", name="Test-Betreiber Beta", short_code="BETA"
+    )
+
+    # NBS (Tier-3 customers)
+    nbs_siegen = _get_or_create_nbs(
+        session=session, id_for_cid="01", name="Universität Siegen", short_code="UNI-SI"
+    )
+    nbs_muenster = _get_or_create_nbs(
+        session=session,
+        id_for_cid="02",
+        name="Universität Münster",
+        short_code="UNI-MS",
+    )
+
+    # which Betreiberstandorte may an NBS use?
+    _link_nbs(session=session, nbs=nbs_siegen, standort=bs_alpha)
+    _link_nbs(session=session, nbs=nbs_siegen, standort=bs_beta)
+    _link_nbs(session=session, nbs=nbs_muenster, standort=bs_alpha)
+
+    # org units
+    si_fak = _get_or_create_org_unit(
+        session=session, nbs=nbs_siegen, name="Fakultät IV", short_code="FAK-IV"
+    )
+    si_inst = _get_or_create_org_unit(
+        session=session,
+        nbs=nbs_siegen,
+        name="Institut für Informatik",
+        short_code="INF",
+        parent=si_fak,
+    )
+    ms_fb = _get_or_create_org_unit(
+        session=session,
+        nbs=nbs_muenster,
+        name="Fachbereich Physik",
+        short_code="FB-PHYS",
+    )
+    ms_inst = _get_or_create_org_unit(
+        session=session,
+        nbs=nbs_muenster,
+        name="Institut für Theoretische Physik",
+        short_code="ITP",
+        parent=ms_fb,
+    )
+
+    # research units (projects) and the Betreiberstandorte they run on
+    ru_sensing = _get_or_create_research_unit(
+        session=session,
+        nbs=nbs_siegen,
+        name="AC-SI-Computational-Sensing",
+        short_code="AC-SI-CS",
+        parent=si_inst,
+    )
+    ru_sim = _get_or_create_research_unit(
+        session=session,
+        nbs=nbs_siegen,
+        name="AC-SI-Simulation",
+        short_code="AC-SI-SIM",
+        parent=si_fak,
+    )
+    ru_lattice = _get_or_create_research_unit(
+        session=session,
+        nbs=nbs_muenster,
+        name="MS-Lattice-QCD",
+        short_code="MS-LQCD",
+        parent=ms_inst,
+    )
+
+    _link_research_unit(
+        session=session, unit=ru_sensing, standort=bs_alpha, cid="01-01-000001"
+    )
+    _link_research_unit(
+        session=session, unit=ru_sim, standort=bs_beta, cid="02-01-000002"
+    )
+    _link_research_unit(
+        session=session, unit=ru_lattice, standort=bs_alpha, cid="01-02-000001"
+    )
+
+    session.commit()
+
+
+def _get_or_create_betreiberstandort(
+    session: Session, id_for_cid: str, name: str, short_code: str
+) -> BetreiberStandort:
+    entry = session.exec(
+        select(BetreiberStandort).where(BetreiberStandort.id_for_cid == id_for_cid)
+    ).first()
+    if entry is None:
+        entry = BetreiberStandort(
+            name=name, short_code=short_code, id_for_cid=id_for_cid
+        )
+        session.add(entry)
+        session.flush()
+    return entry
+
+
+def _get_or_create_nbs(
+    session: Session, id_for_cid: str, name: str, short_code: str
+) -> NBS:
+    entry = session.exec(select(NBS).where(NBS.id_for_cid == id_for_cid)).first()
+    if entry is None:
+        entry = NBS(name=name, short_code=short_code, id_for_cid=id_for_cid)
+        session.add(entry)
+        session.flush()
+    return entry
+
+
+def _link_nbs(session: Session, nbs: NBS, standort: BetreiberStandort) -> None:
+    assert nbs.id is not None and standort.id is not None
+    if session.get(NBSToBetreiberStandort, (nbs.id, standort.id)) is None:
+        session.add(
+            NBSToBetreiberStandort(nbs_id=nbs.id, betreiberstandort_id=standort.id)
+        )
+        session.flush()
+
+
+def _get_or_create_org_unit(
+    session: Session,
+    nbs: NBS,
+    name: str,
+    short_code: str,
+    parent: OrgUnit | None = None,
+) -> OrgUnit:
+    assert nbs.id is not None
+    entry = session.exec(
+        select(OrgUnit).where(
+            OrgUnit.nbs_id == nbs.id, OrgUnit.short_code == short_code
+        )
+    ).first()
+    if entry is None:
+        entry = OrgUnit(
+            name=name,
+            short_code=short_code,
+            nbs_id=nbs.id,
+            parent_id=parent.id if parent else None,
+        )
+        session.add(entry)
+        session.flush()
+    return entry
+
+
+def _get_or_create_research_unit(
+    session: Session,
+    nbs: NBS,
+    name: str,
+    short_code: str,
+    parent: OrgUnit,
+) -> ResearchUnit:
+    assert nbs.id is not None
+    entry = session.exec(
+        select(ResearchUnit).where(
+            ResearchUnit.nbs_id == nbs.id, ResearchUnit.short_code == short_code
+        )
+    ).first()
+    if entry is None:
+        entry = ResearchUnit(
+            name=name,
+            short_code=short_code,
+            nbs_id=nbs.id,
+            parent_id=parent.id,
+        )
+        session.add(entry)
+        session.flush()
+    return entry
+
+
+def _link_research_unit(
+    session: Session, unit: ResearchUnit, standort: BetreiberStandort, cid: str
+) -> None:
+    assert unit.id is not None and standort.id is not None
+    if session.get(ResearchUnitToBetreiberStandort, (unit.id, standort.id)) is None:
+        session.add(
+            ResearchUnitToBetreiberStandort(
+                research_unit_id=unit.id, betreiberstandort_id=standort.id, cid=cid
+            )
+        )
+        session.flush()
+
+
+class FixtureCommand(Command):
+    description = "Load fixture data for manual testing"
+
+    def execute(self, arguments: Namespace) -> None:
+        with self.container.session_factory() as session:
+            load_fixtures(session=session)
+        print("Fixtures loaded.")
+
+
+if __name__ == "__main__":
+    FixtureCommand.main()

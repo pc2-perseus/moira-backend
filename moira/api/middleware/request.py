@@ -1,0 +1,44 @@
+from starlette.requests import ClientDisconnect, Request
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from moira.container import Container
+
+
+class RequestMiddleware:
+    """Middleware that initializes request service for each HTTP request."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        container: Container = scope["app"].state.container
+        container.request_service.reset()
+        request = Request(scope, receive=receive, send=send)
+        request_service = None
+        try:
+            request_service = container.request_service()
+            request_service.set(request=request)
+            try:
+                body = await request.body()
+            except ClientDisconnect:
+                return
+
+            body_replayed = False
+
+            async def replay_receive() -> Message:
+                nonlocal body_replayed
+                if not body_replayed:
+                    body_replayed = True
+                    return {"type": "http.request", "body": body, "more_body": False}
+                return await receive()
+
+            await self.app(scope, replay_receive, send)
+        finally:
+            if request_service is not None:
+                request_service.set(request=None)
+            container.request_service.reset()
+            await request.close()
