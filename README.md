@@ -19,9 +19,22 @@ Start the [local authentication environment](#local-authentication-environment) 
 
 ## Code structure
 
-`moira/` contains `api/`, `cli/`, `core/`, `db/`, `models/`, `schemas/`,
-`repositories/`, and `services/`. `container.py` configures dependency injection;
-routes inject services and repositories with `Provide`, and the app stores its
+Paths are relative to `moira/`:
+
+| Path | Purpose |
+|---|---|
+| `api/` | Routes, middleware, and HTTP handling |
+| `cli/` | Token and fixture commands |
+| `core/` | Shared constants and exceptions |
+| `db/` | Database connections and sessions |
+| `models/` | Database entities |
+| `schemas/` | Request, response, and token schemas |
+| `repositories/` | Queries and persistence |
+| `services/` | Service interfaces and implementations |
+| `container.py` | Dependency-injection configuration |
+| `main.py` | Application setup and lifecycle |
+
+Routes inject services and repositories with `Provide`, and the app stores its
 container at `app.state.container`. CLI commands inherit from `cli/base.py`'s `Command`.
 
 ## Checks
