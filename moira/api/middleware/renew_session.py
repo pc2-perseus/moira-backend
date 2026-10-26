@@ -25,8 +25,8 @@ class RenewSessionMiddleware:
                     renewal = security.get_renewal()
                     headers = MutableHeaders(scope=message)
                     if renewal is not None and not any(
-                            value.startswith(f"{COOKIE_JWT_NAME}=")
-                            for value in headers.getlist("set-cookie")
+                        value.startswith(f"{COOKIE_JWT_NAME}=")
+                        for value in headers.getlist("set-cookie")
                     ):
                         response = Response()
                         set_jwt_cookie(
