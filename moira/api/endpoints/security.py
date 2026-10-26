@@ -2,7 +2,7 @@ from typing import Annotated
 from urllib.parse import urlparse
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from starlette.responses import RedirectResponse
 
 from moira.api.cookie import (
@@ -12,11 +12,6 @@ from moira.api.cookie import (
     set_jwt_cookie,
 )
 from moira.container import Container
-from moira.core.exceptions import (
-    ForbiddenError,
-    InvalidOperationError,
-    UnauthorizedError,
-)
 from moira.schemas import UserResponse
 from moira.services import (
     JWTService,
@@ -64,25 +59,20 @@ def login_callback(
     error: str = "",
     error_description: str = "",
 ) -> RedirectResponse:
-    try:
-        token = login_service.complete(
-            raw_cookie=request_service.get().cookies.get(COOKIE_OIDC_NAME),
-            state=state,
-            code=code,
-            error=error,
-            error_description=error_description,
-        )
-        response = RedirectResponse(url=settings.get(env="FRONTEND_URL"))
-        response.delete_cookie(
-            key=COOKIE_OIDC_NAME,
-            path=urlparse(settings.get(env="OIDC_CALLBACK_URL")).path,
-        )
-        set_jwt_cookie(response, token, jwt_service.decode_jwt(token=token).exp)
-        return response
-    except InvalidOperationError as exception:
-        raise HTTPException(status_code=400, detail=str(exception)) from exception
-    except ForbiddenError as exception:
-        raise HTTPException(status_code=403, detail=str(exception)) from exception
+    token = login_service.complete(
+        raw_cookie=request_service.get().cookies.get(COOKIE_OIDC_NAME),
+        state=state,
+        code=code,
+        error=error,
+        error_description=error_description,
+    )
+    response = RedirectResponse(url=settings.get(env="FRONTEND_URL"))
+    response.delete_cookie(
+        key=COOKIE_OIDC_NAME,
+        path=urlparse(settings.get(env="OIDC_CALLBACK_URL")).path,
+    )
+    set_jwt_cookie(response, token, jwt_service.decode_jwt(token=token).exp)
+    return response
 
 
 @router.get("/me")
@@ -90,13 +80,8 @@ def login_callback(
 def me(
     security: Annotated[Security, Depends(Provide[Container.security])],
 ) -> UserResponse:
-    try:
-        user = security.get_user()
-        return UserResponse(user=user)
-    except UnauthorizedError as error:
-        raise HTTPException(
-            status_code=401, detail=str(error), headers={"WWW-Authenticate": "Bearer"}
-        ) from error
+    user = security.get_user()
+    return UserResponse(user=user)
 
 
 @router.post("/logout", response_class=RedirectResponse, status_code=303)

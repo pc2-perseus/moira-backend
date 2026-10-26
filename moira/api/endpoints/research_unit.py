@@ -4,7 +4,6 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from moira.container import Container
-from moira.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
 from moira.models import ResearchUnit
 from moira.repositories.research_unit import ResearchUnitRepository
 from moira.schemas import (
@@ -27,21 +26,10 @@ def get_research_units_for_nbs_of_user(
     nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitsResponse:
-    try:
-        user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
-        return ResearchUnitsResponse.model_validate(
-            {
-                "research_units": research_unit_repository.find_by(
-                    nbs_id=user_scope.nbs_id
-                )
-            }
-        )
-    except UnauthorizedError as error:
-        raise HTTPException(
-            status_code=401, detail=str(error), headers={"WWW-Authenticate": "Bearer"}
-        ) from error
-    except ForbiddenError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
+    user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
+    return ResearchUnitsResponse.model_validate(
+        {"research_units": research_unit_repository.find_by(nbs_id=user_scope.nbs_id)}
+    )
 
 
 @router.post("")
@@ -58,25 +46,16 @@ def create_research_unit(
     nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    try:
-        user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
-        parent_validation_service.validate(
-            parent_id=research_unit.parent_id, nbs_id=user_scope.nbs_id
+    user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
+    parent_validation_service.validate(
+        parent_id=research_unit.parent_id, nbs_id=user_scope.nbs_id
+    )
+    saved = research_unit_repository.save(
+        entity=ResearchUnit.model_validate(
+            research_unit, update={"nbs_id": user_scope.nbs_id}
         )
-        saved = research_unit_repository.save(
-            entity=ResearchUnit.model_validate(
-                research_unit, update={"nbs_id": user_scope.nbs_id}
-            )
-        )
-        return ResearchUnitResponse.model_validate({"research_unit": saved})
-    except NotFoundError as error:
-        raise HTTPException(status_code=404, detail=str(error)) from error
-    except UnauthorizedError as error:
-        raise HTTPException(
-            status_code=401, detail=str(error), headers={"WWW-Authenticate": "Bearer"}
-        ) from error
-    except ForbiddenError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
+    )
+    return ResearchUnitResponse.model_validate({"research_unit": saved})
 
 
 @router.put("/{id}")
@@ -94,22 +73,13 @@ def update_research_unit(
     nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    try:
-        user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
-        stored = research_unit_repository.find(id=id)
-        if stored is None or stored.nbs_id != user_scope.nbs_id:
-            raise HTTPException(status_code=404, detail="Research unit not found")
-        parent_validation_service.validate(
-            parent_id=research_unit.parent_id, nbs_id=user_scope.nbs_id
-        )
-        stored.sqlmodel_update(research_unit.model_dump())
-        saved = research_unit_repository.save(entity=stored)
-        return ResearchUnitResponse.model_validate({"research_unit": saved})
-    except NotFoundError as error:
-        raise HTTPException(status_code=404, detail=str(error)) from error
-    except UnauthorizedError as error:
-        raise HTTPException(
-            status_code=401, detail=str(error), headers={"WWW-Authenticate": "Bearer"}
-        ) from error
-    except ForbiddenError as error:
-        raise HTTPException(status_code=403, detail=str(error)) from error
+    user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
+    stored = research_unit_repository.find(id=id)
+    if stored is None or stored.nbs_id != user_scope.nbs_id:
+        raise HTTPException(status_code=404, detail="Research unit not found")
+    parent_validation_service.validate(
+        parent_id=research_unit.parent_id, nbs_id=user_scope.nbs_id
+    )
+    stored.sqlmodel_update(research_unit.model_dump())
+    saved = research_unit_repository.save(entity=stored)
+    return ResearchUnitResponse.model_validate({"research_unit": saved})

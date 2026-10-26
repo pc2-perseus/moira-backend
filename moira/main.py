@@ -7,12 +7,24 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from moira.api import router
+from moira.api.exception import (
+    forbidden_handler,
+    invalid_operation_handler,
+    not_found_handler,
+    unauthorized_handler,
+)
 from moira.api.middleware import (
     DatabaseMiddleware,
     RenewSessionMiddleware,
     RequestMiddleware,
 )
 from moira.container import Container
+from moira.core.exceptions import (
+    ForbiddenError,
+    InvalidOperationError,
+    NotFoundError,
+    UnauthorizedError,
+)
 
 
 @asynccontextmanager
@@ -34,7 +46,15 @@ container = Container()
 settings = container.settings_service()
 frontend_url = urlsplit(settings.get(env="FRONTEND_URL"))
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    lifespan=lifespan,
+    exception_handlers={
+        UnauthorizedError: unauthorized_handler,
+        ForbiddenError: forbidden_handler,
+        NotFoundError: not_found_handler,
+        InvalidOperationError: invalid_operation_handler,
+    },
+)
 app.state.container = container
 
 app.add_middleware(DatabaseMiddleware, session=container.session)

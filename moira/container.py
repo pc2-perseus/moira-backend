@@ -73,6 +73,7 @@ class Container(DeclarativeContainer):
     research_unit_repository: Provider[ResearchUnitRepository] = Factory(
         ResearchUnitRepository, session=session
     )
+
     # Auth services
     jwt_service: Provider[JWTService] = Singleton(
         PyJWTService,
