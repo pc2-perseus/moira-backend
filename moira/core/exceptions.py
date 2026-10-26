@@ -16,3 +16,7 @@ class UnauthorizedError(DomainError):
 
 class InvalidOperationError(DomainError):
     pass
+
+
+class ValidationError(DomainError):
+    pass

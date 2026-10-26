@@ -12,6 +12,7 @@ from moira.api.exception import (
     invalid_operation_handler,
     not_found_handler,
     unauthorized_handler,
+    validation_handler,
 )
 from moira.api.middleware import (
     DatabaseMiddleware,
@@ -24,6 +25,7 @@ from moira.core.exceptions import (
     InvalidOperationError,
     NotFoundError,
     UnauthorizedError,
+    ValidationError,
 )
 
 
@@ -53,6 +55,7 @@ app = FastAPI(
         ForbiddenError: forbidden_handler,
         NotFoundError: not_found_handler,
         InvalidOperationError: invalid_operation_handler,
+        ValidationError: validation_handler,
     },
 )
 app.state.container = container

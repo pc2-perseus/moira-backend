@@ -20,3 +20,7 @@ async def not_found_handler(request: Request, error: Exception) -> JSONResponse:
 
 async def invalid_operation_handler(request: Request, error: Exception) -> JSONResponse:
     return JSONResponse(status_code=400, content={"detail": str(error)})
+
+
+async def validation_handler(request: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(error)})

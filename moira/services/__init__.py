@@ -4,7 +4,7 @@ from .nbs_access import NBSAccessService as NBSAccessService
 from .oidc import EntitlementService as EntitlementService
 from .oidc import LoginService as LoginService
 from .oidc import TransactionService as TransactionService
-from .parent_validation import ParentValidationService as ParentValidationService
 from .request import RequestService as RequestService
 from .security import Security as Security
 from .settings import SettingsService as SettingsService
+from .validation import ValidationService as ValidationService

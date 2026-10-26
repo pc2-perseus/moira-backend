@@ -15,9 +15,10 @@ from moira.schemas import (
 )
 from moira.services import (
     NBSAccessService,
-    ParentValidationService,
     Security,
+    ValidationService,
 )
+from moira.services.validation import ParentValidation
 
 router = APIRouter(prefix="/org-unit", tags=["Org Unit"])
 
@@ -77,8 +78,9 @@ def create_orgunit(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],
-    parent_validation_service: Annotated[
-        ParentValidationService, Depends(Provide[Container.parent_validation_service])
+    validation_service: Annotated[
+        ValidationService[ParentValidation],
+        Depends(Provide[Container.org_unit_validator]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
     nbs_access_service: Annotated[
@@ -87,8 +89,8 @@ def create_orgunit(
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> OrgUnitResponse:
     nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
-    parent_validation_service.validate(
-        parent_id=org_unit.parent_id, nbs_id=nbs_access.nbs_id
+    validation_service.validate(
+        value=ParentValidation(parent_id=org_unit.parent_id, nbs_id=nbs_access.nbs_id)
     )
     saved = org_unit_repository.save(
         entity=OrgUnit.model_validate(org_unit, update={"nbs_id": nbs_access.nbs_id})
@@ -104,8 +106,9 @@ def update_org_unit(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],
-    parent_validation_service: Annotated[
-        ParentValidationService, Depends(Provide[Container.parent_validation_service])
+    validation_service: Annotated[
+        ValidationService[ParentValidation],
+        Depends(Provide[Container.org_unit_validator]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
     nbs_access_service: Annotated[
@@ -117,8 +120,10 @@ def update_org_unit(
     stored = org_unit_repository.find(id=id)
     if stored is None or stored.nbs_id != nbs_access.nbs_id:
         raise HTTPException(status_code=404, detail="Org unit not found")
-    parent_validation_service.validate(
-        parent_id=org_unit.parent_id, nbs_id=nbs_access.nbs_id, org_unit_id=id
+    validation_service.validate(
+        value=ParentValidation(
+            parent_id=org_unit.parent_id, nbs_id=nbs_access.nbs_id, org_unit_id=id
+        )
     )
     stored.sqlmodel_update(org_unit.model_dump())
     saved = org_unit_repository.save(entity=stored)

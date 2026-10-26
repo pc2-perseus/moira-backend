@@ -3,6 +3,7 @@ from dependency_injector.providers import (
     ContextLocalResource,
     ContextLocalSingleton,
     Factory,
+    List,
     Provider,
     Resource,
     Singleton,
@@ -22,11 +23,11 @@ from moira.services import (
     KeycloakService,
     LoginService,
     NBSAccessService,
-    ParentValidationService,
     RequestService,
     Security,
     SettingsService,
     TransactionService,
+    ValidationService,
 )
 from moira.services.jwt.pyjwt import PyJWTService
 from moira.services.keycloak.keycloak import KeycloakOpenIDService
@@ -36,12 +37,16 @@ from moira.services.oidc.keycloak import (
     KeycloakOIDCLoginService,
     OIDCTransactionService,
 )
-from moira.services.parent_validation.repository import (
-    RepositoryParentValidationService,
-)
 from moira.services.request.starlette import StarletteRequestService
 from moira.services.security.jwt import JwtSecurity
 from moira.services.settings.pydantic import PydanticSettingsService
+from moira.services.validation import ParentValidation
+from moira.services.validation.composite import CompositeValidationService
+from moira.services.validation.parent import (
+    ParentCycleValidator,
+    ParentScopeValidator,
+    ParentSelfReferenceValidator,
+)
 
 
 class Container(DeclarativeContainer):
@@ -108,7 +113,11 @@ class Container(DeclarativeContainer):
         RepositoryNBSAccessService,
         repository=nbs_repository,
     )
-    parent_validation_service: Provider[ParentValidationService] = Factory(
-        RepositoryParentValidationService,
-        repository=org_unit_repository,
+    org_unit_validator: Provider[ValidationService[ParentValidation]] = Factory(
+        CompositeValidationService,
+        validators=List(
+            Factory(ParentSelfReferenceValidator),
+            Factory(ParentScopeValidator, repository=org_unit_repository),
+            Factory(ParentCycleValidator, repository=org_unit_repository),
+        ),
     )

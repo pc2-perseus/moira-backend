@@ -11,7 +11,8 @@ from moira.schemas import (
     ResearchUnitResponse,
     ResearchUnitsResponse,
 )
-from moira.services import NBSAccessService, ParentValidationService, Security
+from moira.services import NBSAccessService, Security, ValidationService
+from moira.services.validation import ParentValidation
 
 router = APIRouter(prefix="/research-unit", tags=["Research Unit"])
 
@@ -41,8 +42,9 @@ def create_research_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
-    parent_validation_service: Annotated[
-        ParentValidationService, Depends(Provide[Container.parent_validation_service])
+    validation_service: Annotated[
+        ValidationService[ParentValidation],
+        Depends(Provide[Container.org_unit_validator]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
     nbs_access_service: Annotated[
@@ -51,8 +53,10 @@ def create_research_unit(
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
     nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
-    parent_validation_service.validate(
-        parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
+    validation_service.validate(
+        value=ParentValidation(
+            parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
+        )
     )
     saved = research_unit_repository.save(
         entity=ResearchUnit.model_validate(
@@ -70,8 +74,9 @@ def update_research_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
-    parent_validation_service: Annotated[
-        ParentValidationService, Depends(Provide[Container.parent_validation_service])
+    validation_service: Annotated[
+        ValidationService[ParentValidation],
+        Depends(Provide[Container.org_unit_validator]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
     nbs_access_service: Annotated[
@@ -83,8 +88,10 @@ def update_research_unit(
     stored = research_unit_repository.find(id=id)
     if stored is None or stored.nbs_id != nbs_access.nbs_id:
         raise HTTPException(status_code=404, detail="Research unit not found")
-    parent_validation_service.validate(
-        parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
+    validation_service.validate(
+        value=ParentValidation(
+            parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
+        )
     )
     stored.sqlmodel_update(research_unit.model_dump())
     saved = research_unit_repository.save(entity=stored)
