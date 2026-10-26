@@ -1,10 +1,11 @@
 from jwt import InvalidTokenError
 
-from moira.core.cookie import COOKIE_JWT_NAME
 from moira.core.exceptions import UnauthorizedError
 from moira.schemas import User
 from moira.services import JWTService, RequestService, Security
 from moira.services.security import AuthResult, CredentialRenewal
+
+COOKIE_JWT_NAME = "jwt_data"
 
 
 class JwtSecurity(Security):

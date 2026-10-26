@@ -2,9 +2,9 @@
 
 from datetime import UTC, datetime, timedelta
 
-from moira.api.cookie import COOKIE_JWT_NAME
 from moira.schemas import Token
 from moira.services.jwt.pyjwt import PyJWTService
+from moira.services.security.jwt import COOKIE_JWT_NAME
 from tests.services.settings.helper import (
     JWT_LIFETIME_SECONDS,
     SESSION_MAX_SECONDS,

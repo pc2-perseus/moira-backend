@@ -2,8 +2,9 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from moira.api.cookie import COOKIE_JWT_NAME, set_jwt_cookie
+from moira.api.cookie import set_jwt_cookie
 from moira.container import Container
+from moira.services.security.jwt import COOKIE_JWT_NAME
 
 
 class RenewSessionMiddleware:

@@ -2,8 +2,8 @@ from datetime import datetime
 
 from fastapi import Response
 
-from moira.core.cookie import COOKIE_JWT_NAME
 from moira.services.oidc import OIDC_TRANSACTION_MAX_AGE
+from moira.services.security.jwt import COOKIE_JWT_NAME
 
 COOKIE_OIDC_NAME = "oidc_data"
 COOKIE_OIDC_MAX_AGE = OIDC_TRANSACTION_MAX_AGE
