@@ -35,7 +35,7 @@ class RenewSessionMiddleware:
                         for value in headers.getlist("set-cookie")
                     ):
                         renewal = self._get_renewal(
-                            request=container.request_service().get(),
+                            request=container.request(),
                             jwt_service=container.jwt_service(),
                         )
                         if renewal is not None:

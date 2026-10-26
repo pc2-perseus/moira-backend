@@ -8,6 +8,7 @@ from dependency_injector.providers import (
     Singleton,
 )
 from sqlmodel import Session
+from starlette.requests import Request
 
 from moira.db.database import Database, database_lifecycle
 from moira.db.session import request_session
@@ -57,6 +58,7 @@ class Container(DeclarativeContainer):
     request_service: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
         StarletteRequestService
     )
+    request: Provider[Request] = request_service.provided.get.call()
     session_factory: Provider[Session] = Factory(Session, bind=database.provided.engine)
     session = ContextLocalResource(
         request_session, session_factory=session_factory.provider
@@ -80,7 +82,7 @@ class Container(DeclarativeContainer):
         settings=settings_service,
     )
     security: ContextLocalSingleton[Security] = ContextLocalSingleton(
-        JwtSecurity, jwt_service=jwt_service, request_service=request_service
+        JwtSecurity, jwt_service=jwt_service, request=request
     )
     transaction_service: Provider[TransactionService] = Singleton(
         OIDCTransactionService, settings=settings_service

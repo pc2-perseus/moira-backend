@@ -2,7 +2,7 @@ from typing import Annotated
 from urllib.parse import urlparse
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from starlette.responses import RedirectResponse
 
 from moira.api.cookie import (
@@ -16,7 +16,6 @@ from moira.schemas import UserResponse
 from moira.services import (
     JWTService,
     LoginService,
-    RequestService,
     Security,
     SettingsService,
 )
@@ -48,9 +47,7 @@ def login(
 @router.get("/callback", response_class=RedirectResponse, status_code=307)
 @inject
 def login_callback(
-    request_service: Annotated[
-        RequestService, Depends(Provide[Container.request_service])
-    ],
+    request: Request,
     login_service: Annotated[LoginService, Depends(Provide[Container.login_service])],
     settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
     jwt_service: Annotated[JWTService, Depends(Provide[Container.jwt_service])],
@@ -60,7 +57,7 @@ def login_callback(
     error_description: str = "",
 ) -> RedirectResponse:
     token = login_service.complete(
-        raw_cookie=request_service.get().cookies.get(COOKIE_OIDC_NAME),
+        raw_cookie=request.cookies.get(COOKIE_OIDC_NAME),
         state=state,
         code=code,
         error=error,
