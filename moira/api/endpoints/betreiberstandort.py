@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from moira.container import Container
 from moira.repositories.betreiberstandort import BetreiberStandortRepository
 from moira.schemas import BetreiberStandorteResponse
-from moira.services import NBSService, Security
+from moira.services import NBSAccessService, Security
 
 router = APIRouter(
     prefix="/betreiberstandorte",
@@ -22,15 +22,17 @@ def get(
         Depends(Provide[Container.betreiberstandort_repository]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> BetreiberStandorteResponse:
-    user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
+    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
 
     return BetreiberStandorteResponse.model_validate(
         {
             "betreiberstandorte": betreiberstandort_repository.find_by(
-                nbs_id=user_scope.nbs_id, codes=user_scope.betreiberstandort_codes
+                nbs_id=nbs_access.nbs_id, codes=nbs_access.betreiberstandort_codes
             )
         }
     )

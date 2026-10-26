@@ -103,9 +103,9 @@ def client(app):
 
 
 @pytest.fixture
-def nbs_service(app, database_session):
+def nbs_access_service(app, database_session):
     with app.state.container.session.override(database_session):
-        return app.state.container.nbs_service()
+        return app.state.container.nbs_access_service()
 
 
 @pytest.fixture

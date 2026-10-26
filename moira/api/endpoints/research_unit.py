@@ -11,7 +11,7 @@ from moira.schemas import (
     ResearchUnitResponse,
     ResearchUnitsResponse,
 )
-from moira.services import NBSService, ParentValidationService, Security
+from moira.services import NBSAccessService, ParentValidationService, Security
 
 router = APIRouter(prefix="/research-unit", tags=["Research Unit"])
 
@@ -23,12 +23,14 @@ def get_research_units_for_nbs_of_user(
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitsResponse:
-    user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
+    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
     return ResearchUnitsResponse.model_validate(
-        {"research_units": research_unit_repository.find_by(nbs_id=user_scope.nbs_id)}
+        {"research_units": research_unit_repository.find_by(nbs_id=nbs_access.nbs_id)}
     )
 
 
@@ -43,16 +45,18 @@ def create_research_unit(
         ParentValidationService, Depends(Provide[Container.parent_validation_service])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
+    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
     parent_validation_service.validate(
-        parent_id=research_unit.parent_id, nbs_id=user_scope.nbs_id
+        parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
     )
     saved = research_unit_repository.save(
         entity=ResearchUnit.model_validate(
-            research_unit, update={"nbs_id": user_scope.nbs_id}
+            research_unit, update={"nbs_id": nbs_access.nbs_id}
         )
     )
     return ResearchUnitResponse.model_validate({"research_unit": saved})
@@ -70,15 +74,17 @@ def update_research_unit(
         ParentValidationService, Depends(Provide[Container.parent_validation_service])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    user_scope = nbs_service.get_user_scope(user=security.get_user(), nbs_id=nbs_id)
+    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
     stored = research_unit_repository.find(id=id)
-    if stored is None or stored.nbs_id != user_scope.nbs_id:
+    if stored is None or stored.nbs_id != nbs_access.nbs_id:
         raise HTTPException(status_code=404, detail="Research unit not found")
     parent_validation_service.validate(
-        parent_id=research_unit.parent_id, nbs_id=user_scope.nbs_id
+        parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
     )
     stored.sqlmodel_update(research_unit.model_dump())
     saved = research_unit_repository.save(entity=stored)

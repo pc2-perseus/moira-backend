@@ -1,6 +1,6 @@
 from .jwt import JWTService as JWTService
 from .keycloak import KeycloakService as KeycloakService
-from .nbs import NBSService as NBSService
+from .nbs_access import NBSAccessService as NBSAccessService
 from .oidc import EntitlementService as EntitlementService
 from .oidc import LoginService as LoginService
 from .oidc import TransactionService as TransactionService

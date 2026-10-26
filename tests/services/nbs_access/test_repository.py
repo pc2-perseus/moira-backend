@@ -13,12 +13,16 @@ def _user(nbs: str, betreiberstandorte: list[str] | None) -> User:
 
 
 @pytest.mark.parametrize("betreiberstandorte", [None, []])
-def test_scope_without_betreiberstandorte(nbs_service, data, betreiberstandorte):
-    scope = nbs_service.get_user_scope(_user("01", betreiberstandorte), data["nbs_01"])
+def test_access_without_betreiberstandorte(
+    nbs_access_service, data, betreiberstandorte
+):
+    access = nbs_access_service.get_access(
+        _user("01", betreiberstandorte), data["nbs_01"]
+    )
 
-    assert scope.nbs_id == data["nbs_01"]
+    assert access.nbs_id == data["nbs_01"]
 
 
-def test_scope_unknown_nbs_is_forbidden(nbs_service, data):
+def test_access_unknown_nbs_is_forbidden(nbs_access_service, data):
     with pytest.raises(ForbiddenError, match="NBS not allowed"):
-        nbs_service.get_user_scope(_user("99", ["01"]), data["nbs_01"])
+        nbs_access_service.get_access(_user("99", ["01"]), data["nbs_01"])

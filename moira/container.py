@@ -20,7 +20,7 @@ from moira.services import (
     JWTService,
     KeycloakService,
     LoginService,
-    NBSService,
+    NBSAccessService,
     ParentValidationService,
     RequestService,
     Security,
@@ -29,7 +29,7 @@ from moira.services import (
 )
 from moira.services.jwt.pyjwt import PyJWTService
 from moira.services.keycloak.keycloak import KeycloakOpenIDService
-from moira.services.nbs.repository import RepositoryNBSService
+from moira.services.nbs_access.repository import RepositoryNBSAccessService
 from moira.services.oidc.keycloak import (
     HPCNRWEntitlementService,
     KeycloakOIDCLoginService,
@@ -102,8 +102,8 @@ class Container(DeclarativeContainer):
     )
 
     # Business services
-    nbs_service: Provider[NBSService] = Factory(
-        RepositoryNBSService,
+    nbs_access_service: Provider[NBSAccessService] = Factory(
+        RepositoryNBSAccessService,
         repository=nbs_repository,
     )
     parent_validation_service: Provider[ParentValidationService] = Factory(

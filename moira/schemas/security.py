@@ -34,7 +34,7 @@ class User(BaseModel):
     nbs_access: dict[str, list[str]]
 
 
-class UserScope(BaseModel):
+class NBSAccess(BaseModel):
     nbs_id: int
     betreiberstandort_codes: list[str]
 

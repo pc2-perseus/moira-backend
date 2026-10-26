@@ -11,7 +11,7 @@ from .research_unit import ResearchUnitRequestModel as ResearchUnitRequestModel
 from .research_unit import ResearchUnitResponse as ResearchUnitResponse
 from .research_unit import ResearchUnitsResponse as ResearchUnitsResponse
 from .security import Entitlement as Entitlement
+from .security import NBSAccess as NBSAccess
 from .security import Token as Token
 from .security import User as User
 from .security import UserResponse as UserResponse
-from .security import UserScope as UserScope
