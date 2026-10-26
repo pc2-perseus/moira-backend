@@ -2,10 +2,7 @@ from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi import Security as FastAPISecurity
-from fastapi.security import HTTPAuthorizationCredentials
 
-from moira.api.header import jwt_bearer, jwt_cookie
 from moira.container import Container
 from moira.core.exceptions import ForbiddenError, UnauthorizedError
 from moira.repositories.betreiberstandort import BetreiberStandortRepository
@@ -26,10 +23,6 @@ def get(
         Depends(Provide[Container.betreiberstandort_repository]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    _bearer: Annotated[
-        HTTPAuthorizationCredentials | None, FastAPISecurity(jwt_bearer)
-    ],
-    _cookie: Annotated[str | None, FastAPISecurity(jwt_cookie)],
     nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> BetreiberStandorteResponse:

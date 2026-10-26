@@ -23,6 +23,7 @@ class JwtSecurity(Security):
 
     def _authenticate(self) -> AuthResult:
         request = self.request_service.get()
+
         authorization = request.headers.get("Authorization")
         if authorization is not None:
             scheme, _, credential = authorization.partition(" ")
@@ -31,8 +32,10 @@ class JwtSecurity(Security):
                 raise UnauthorizedError("Invalid Authorization header")
         else:
             credential = request.cookies.get(COOKIE_JWT_NAME)
+
         if not credential:
             raise UnauthorizedError("Not authorized")
+
         try:
             payload = self.jwt_service.decode_jwt(token=credential)
             renewed = (
@@ -50,6 +53,7 @@ class JwtSecurity(Security):
             )
         except InvalidTokenError as error:
             raise UnauthorizedError("Invalid token") from error
+
         return AuthResult(
             user=User(
                 name=payload.name, email=payload.email, nbs_access=payload.nbs_access

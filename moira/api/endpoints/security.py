@@ -3,8 +3,6 @@ from urllib.parse import urlparse
 
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi import Security as FastAPISecurity
-from fastapi.security import HTTPAuthorizationCredentials
 from starlette.responses import RedirectResponse
 
 from moira.api.cookie import (
@@ -13,7 +11,6 @@ from moira.api.cookie import (
     remove_jwt_cookie,
     set_jwt_cookie,
 )
-from moira.api.header import jwt_bearer, jwt_cookie
 from moira.container import Container
 from moira.core.exceptions import (
     ForbiddenError,
@@ -92,10 +89,6 @@ def login_callback(
 @inject
 def me(
     security: Annotated[Security, Depends(Provide[Container.security])],
-    _bearer: Annotated[
-        HTTPAuthorizationCredentials | None, FastAPISecurity(jwt_bearer)
-    ],
-    _cookie: Annotated[str | None, FastAPISecurity(jwt_cookie)],
 ) -> UserResponse:
     try:
         user = security.get_user()

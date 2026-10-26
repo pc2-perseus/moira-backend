@@ -2,10 +2,7 @@ from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi import Security as FastAPISecurity
-from fastapi.security import HTTPAuthorizationCredentials
 
-from moira.api.header import jwt_bearer, jwt_cookie
 from moira.container import Container
 from moira.core.exceptions import ForbiddenError, NotFoundError, UnauthorizedError
 from moira.models import ResearchUnit
@@ -27,10 +24,6 @@ def get_research_units_for_nbs_of_user(
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    _bearer: Annotated[
-        HTTPAuthorizationCredentials | None, FastAPISecurity(jwt_bearer)
-    ],
-    _cookie: Annotated[str | None, FastAPISecurity(jwt_cookie)],
     nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitsResponse:
@@ -62,10 +55,6 @@ def create_research_unit(
         ParentValidationService, Depends(Provide[Container.parent_validation_service])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    _bearer: Annotated[
-        HTTPAuthorizationCredentials | None, FastAPISecurity(jwt_bearer)
-    ],
-    _cookie: Annotated[str | None, FastAPISecurity(jwt_cookie)],
     nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
@@ -102,10 +91,6 @@ def update_research_unit(
         ParentValidationService, Depends(Provide[Container.parent_validation_service])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    _bearer: Annotated[
-        HTTPAuthorizationCredentials | None, FastAPISecurity(jwt_bearer)
-    ],
-    _cookie: Annotated[str | None, FastAPISecurity(jwt_cookie)],
     nbs_service: Annotated[NBSService, Depends(Provide[Container.nbs_service])],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:

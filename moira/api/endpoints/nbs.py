@@ -2,10 +2,7 @@ from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi import Security as FastAPISecurity
-from fastapi.security import HTTPAuthorizationCredentials
 
-from moira.api.header import jwt_bearer, jwt_cookie
 from moira.container import Container
 from moira.core.exceptions import UnauthorizedError
 from moira.repositories.nbs import NBSRepository
@@ -22,10 +19,6 @@ def get(
         NBSRepository, Depends(Provide[Container.nbs_repository])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    _bearer: Annotated[
-        HTTPAuthorizationCredentials | None, FastAPISecurity(jwt_bearer)
-    ],
-    _cookie: Annotated[str | None, FastAPISecurity(jwt_cookie)],
 ) -> NBSListResponse:
     try:
         user = security.get_user()
