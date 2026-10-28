@@ -15,6 +15,7 @@ from moira.db.database import Database, database_lifecycle
 from moira.db.session import request_session
 from moira.repositories.betreiberstandort import BetreiberStandortRepository
 from moira.repositories.nbs import NBSRepository
+from moira.repositories.nbs_contingent import NBSContingentRepository
 from moira.repositories.org_unit import OrgUnitRepository
 from moira.repositories.research_unit import ResearchUnitRepository
 from moira.repositories.resource import ResourceRepository
@@ -45,6 +46,11 @@ from moira.services.security.jwt import JwtSecurity
 from moira.services.settings.pydantic import PydanticSettingsService
 from moira.services.validation import ParentValidation
 from moira.services.validation.composite import CompositeValidationService
+from moira.services.validation.nbs_contingent import (
+    NBSContingentNBSValidator,
+    NBSContingentResourceValidator,
+    NBSContingentValidation,
+)
 from moira.services.validation.parent import (
     ParentCycleValidator,
     ParentScopeValidator,
@@ -90,6 +96,10 @@ class Container(DeclarativeContainer):
 
     resource_repository: Provider[ResourceRepository] = Factory(
         ResourceRepository, session=session
+    )
+
+    nbs_contingent_repository: Provider[NBSContingentRepository] = Factory(
+        NBSContingentRepository, session=session
     )
 
     # Auth services
@@ -142,4 +152,15 @@ class Container(DeclarativeContainer):
         validators=List(
             Factory(ResourceShortCodeValidator, repository=resource_repository),
         ),
+    )
+    nbs_contingent_validator: Provider[ValidationService[NBSContingentValidation]] = (
+        Factory(
+            CompositeValidationService,
+            validators=List(
+                Factory(
+                    NBSContingentNBSValidator, repository=betreiberstandort_repository
+                ),
+                Factory(NBSContingentResourceValidator, repository=resource_repository),
+            ),
+        )
     )

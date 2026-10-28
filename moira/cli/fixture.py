@@ -15,6 +15,7 @@ Run with `uv run python -m moira.cli.fixture`. Running it again is safe.
 """
 
 from argparse import Namespace
+from datetime import UTC, datetime
 
 from sqlmodel import Session, select
 
@@ -22,6 +23,7 @@ from moira.cli import Command
 from moira.models import (
     NBS,
     BetreiberStandort,
+    NBSContingent,
     NBSToBetreiberStandort,
     OrgUnit,
     ResearchUnit,
@@ -119,6 +121,7 @@ def load_fixtures(session: Session) -> None:
 
     # resources offered by the cluster of Betreiberstandort Alpha; contingent values are
     # stored in the base unit (e.g. core hours), unit and unit_factor only serve the display
+    alpha_resources: dict[str, Resource] = {}
     for name, short_code, unit, unit_factor, type in [
         ("CPU-Core-Stunden", "CPU", "Millionen", 1_000_000, ResourceType.CUMULATIVE),
         (
@@ -137,7 +140,7 @@ def load_fixtures(session: Session) -> None:
         ),
         ("Projektspeicherplatz", "PROJECT-STORAGE", "TB", 1, ResourceType.SNAPSHOT),
     ]:
-        _get_or_create_resource(
+        alpha_resources[short_code] = _get_or_create_resource(
             session=session,
             standort=bs_alpha,
             name=name,
@@ -147,7 +150,59 @@ def load_fixtures(session: Session) -> None:
             type=type,
         )
 
+    # contingents of NBS Siegen at Betreiberstandort Alpha (values in the base unit)
+    start = datetime(2027, 1, 1, tzinfo=UTC)
+    end = datetime(2028, 1, 1, tzinfo=UTC)
+    for short_code, value in [
+        ("CPU", 50_000_000),  # 50 Millionen core hours
+        ("GPU-GB300", 200_000),  # 200 Tausend core hours
+        ("GPU-GH200", 100_000),
+        ("PROJECT-STORAGE", 500),  # 500 TB
+    ]:
+        _get_or_create_nbs_contingent(
+            session=session,
+            nbs=nbs_siegen,
+            standort=bs_alpha,
+            resource=alpha_resources[short_code],
+            value=value,
+            start_date=start,
+            end_date=end,
+        )
+
     session.commit()
+
+
+def _get_or_create_nbs_contingent(
+    session: Session,
+    nbs: NBS,
+    standort: BetreiberStandort,
+    resource: Resource,
+    value: int,
+    start_date: datetime,
+    end_date: datetime,
+) -> NBSContingent:
+    assert nbs.id is not None and standort.id is not None and resource.id is not None
+    entry = session.exec(
+        select(NBSContingent).where(
+            NBSContingent.nbs_id == nbs.id,
+            NBSContingent.betreiberstandort_id == standort.id,
+            NBSContingent.resource_id == resource.id,
+            NBSContingent.start_date == start_date,
+            NBSContingent.end_date == end_date,
+        )
+    ).first()
+    if entry is None:
+        entry = NBSContingent(
+            nbs_id=nbs.id,
+            betreiberstandort_id=standort.id,
+            resource_id=resource.id,
+            value=value,
+            start_date=start_date,
+            end_date=end_date,
+        )
+        session.add(entry)
+        session.flush()
+    return entry
 
 
 def _get_or_create_resource(

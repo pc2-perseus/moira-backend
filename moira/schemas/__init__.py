@@ -2,6 +2,10 @@ from .betreiberstandort import BetreiberStandorteResponse as BetreiberStandorteR
 from .betreiberstandort import BetreiberStandortRead as BetreiberStandortRead
 from .nbs import NBSListResponse as NBSListResponse
 from .nbs import NBSRead as NBSRead
+from .nbs_contingent import NBSContingentRead as NBSContingentRead
+from .nbs_contingent import NBSContingentRequestModel as NBSContingentRequestModel
+from .nbs_contingent import NBSContingentResponse as NBSContingentResponse
+from .nbs_contingent import NBSContingentsResponse as NBSContingentsResponse
 from .org_unit import OrgUnitRead as OrgUnitRead
 from .org_unit import OrgUnitRequestModel as OrgUnitRequestModel
 from .org_unit import OrgUnitResponse as OrgUnitResponse
