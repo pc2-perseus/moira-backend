@@ -5,6 +5,7 @@ from moira.api.endpoints import (
     nbs,
     org_unit,
     research_unit,
+    resource,
     security,
 )
 
@@ -15,3 +16,4 @@ router.include_router(nbs.router)
 router.include_router(betreiberstandort.router)
 router.include_router(org_unit.router)
 router.include_router(research_unit.router)
+router.include_router(resource.router)

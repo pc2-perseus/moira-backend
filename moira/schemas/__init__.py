@@ -10,6 +10,10 @@ from .research_unit import ResearchUnitRead as ResearchUnitRead
 from .research_unit import ResearchUnitRequestModel as ResearchUnitRequestModel
 from .research_unit import ResearchUnitResponse as ResearchUnitResponse
 from .research_unit import ResearchUnitsResponse as ResearchUnitsResponse
+from .resource import ResourceRead as ResourceRead
+from .resource import ResourceRequestModel as ResourceRequestModel
+from .resource import ResourceResponse as ResourceResponse
+from .resource import ResourcesResponse as ResourcesResponse
 from .security import Entitlement as Entitlement
 from .security import NBSAccess as NBSAccess
 from .security import Token as Token

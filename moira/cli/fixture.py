@@ -26,7 +26,9 @@ from moira.models import (
     OrgUnit,
     ResearchUnit,
     ResearchUnitToBetreiberStandort,
+    Resource,
 )
+from moira.models.resource import ResourceType
 
 
 def load_fixtures(session: Session) -> None:
@@ -115,7 +117,67 @@ def load_fixtures(session: Session) -> None:
         session=session, unit=ru_lattice, standort=bs_alpha, cid="01-02-000001"
     )
 
+    # resources offered by the cluster of Betreiberstandort Alpha; contingent values are
+    # stored in the base unit (e.g. core hours), unit and unit_factor only serve the display
+    for name, short_code, unit, unit_factor, type in [
+        ("CPU-Core-Stunden", "CPU", "Millionen", 1_000_000, ResourceType.CUMULATIVE),
+        (
+            "GPU-Core-Stunden GB300",
+            "GPU-GB300",
+            "Tausend",
+            1_000,
+            ResourceType.CUMULATIVE,
+        ),
+        (
+            "GPU-Core-Stunden GH200",
+            "GPU-GH200",
+            "Tausend",
+            1_000,
+            ResourceType.CUMULATIVE,
+        ),
+        ("Projektspeicherplatz", "PROJECT-STORAGE", "TB", 1, ResourceType.SNAPSHOT),
+    ]:
+        _get_or_create_resource(
+            session=session,
+            standort=bs_alpha,
+            name=name,
+            short_code=short_code,
+            unit=unit,
+            unit_factor=unit_factor,
+            type=type,
+        )
+
     session.commit()
+
+
+def _get_or_create_resource(
+    session: Session,
+    standort: BetreiberStandort,
+    name: str,
+    short_code: str,
+    unit: str,
+    unit_factor: int,
+    type: ResourceType,
+) -> Resource:
+    assert standort.id is not None
+    entry = session.exec(
+        select(Resource).where(
+            Resource.betreiberstandort_id == standort.id,
+            Resource.short_code == short_code,
+        )
+    ).first()
+    if entry is None:
+        entry = Resource(
+            betreiberstandort_id=standort.id,
+            name=name,
+            short_code=short_code,
+            unit=unit,
+            unit_factor=unit_factor,
+            type=type,
+        )
+        session.add(entry)
+        session.flush()
+    return entry
 
 
 def _get_or_create_betreiberstandort(

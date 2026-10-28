@@ -17,6 +17,7 @@ from moira.repositories.betreiberstandort import BetreiberStandortRepository
 from moira.repositories.nbs import NBSRepository
 from moira.repositories.org_unit import OrgUnitRepository
 from moira.repositories.research_unit import ResearchUnitRepository
+from moira.repositories.resource import ResourceRepository
 from moira.services import (
     EntitlementService,
     JWTService,
@@ -24,6 +25,7 @@ from moira.services import (
     LoginService,
     NBSAccessService,
     RequestService,
+    ResourceAccessService,
     Security,
     SettingsService,
     TransactionService,
@@ -38,6 +40,7 @@ from moira.services.oidc.keycloak import (
     OIDCTransactionService,
 )
 from moira.services.request.starlette import StarletteRequestService
+from moira.services.resource_access.repository import RepositoryResourceAccessService
 from moira.services.security.jwt import JwtSecurity
 from moira.services.settings.pydantic import PydanticSettingsService
 from moira.services.validation import ParentValidation
@@ -46,6 +49,10 @@ from moira.services.validation.parent import (
     ParentCycleValidator,
     ParentScopeValidator,
     ParentSelfReferenceValidator,
+)
+from moira.services.validation.resource import (
+    ResourceShortCodeValidator,
+    ResourceValidation,
 )
 
 
@@ -79,6 +86,10 @@ class Container(DeclarativeContainer):
     )
     research_unit_repository: Provider[ResearchUnitRepository] = Factory(
         ResearchUnitRepository, session=session
+    )
+
+    resource_repository: Provider[ResourceRepository] = Factory(
+        ResourceRepository, session=session
     )
 
     # Auth services
@@ -119,5 +130,16 @@ class Container(DeclarativeContainer):
             Factory(ParentSelfReferenceValidator),
             Factory(ParentScopeValidator, repository=org_unit_repository),
             Factory(ParentCycleValidator, repository=org_unit_repository),
+        ),
+    )
+    resource_access_service: Provider[ResourceAccessService] = Factory(
+        RepositoryResourceAccessService,
+        repository=betreiberstandort_repository,
+        nbs_access_service=nbs_access_service,
+    )
+    resource_validator: Provider[ValidationService[ResourceValidation]] = Factory(
+        CompositeValidationService,
+        validators=List(
+            Factory(ResourceShortCodeValidator, repository=resource_repository),
         ),
     )

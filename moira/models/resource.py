@@ -29,6 +29,8 @@ class Resource(SQLModel, table=True):
 
     name: str
     short_code: str
+    # display only: contingent values are stored in the base unit (e.g. 1000000 core hours),
+    # the frontend shows value / unit_factor followed by the unit (e.g. 1 "Millionen")
     unit: str
     unit_factor: int
     type: ResourceType
