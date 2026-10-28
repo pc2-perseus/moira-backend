@@ -206,6 +206,8 @@ uv run python -m moira.cli.token \
 
 Grants map NBS codes to provider codes, preserving leading zeros. The command prints
 only the JWT. `SERVICE_TOKEN_LIFETIME_DAYS` defaults to 365.
+A token for a Betreiberstandort (e.g. to manage its resources) is generated with
+`--betreiberstandort 01` instead of `--nbs-access`; the two options are mutually exclusive.
 Browser login tokens renew within `SESSION_MAX_SECONDS`; generated tokens do not renew.
 
 Load fixture data matching the mock users; repeated runs are safe:

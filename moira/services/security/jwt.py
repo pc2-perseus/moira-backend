@@ -41,5 +41,8 @@ class JwtSecurity(Security):
             raise UnauthorizedError("Invalid token") from error
 
         return User(
-            name=payload.name, email=payload.email, nbs_access=payload.nbs_access
+            name=payload.name,
+            email=payload.email,
+            nbs_access=payload.nbs_access,
+            betreiberstandort=payload.betreiberstandort,
         )

@@ -23,6 +23,7 @@ def create_jwt(
     nbs_access: dict[str, list[str]],
     auth_time: datetime | None = None,
     now: datetime | None = None,
+    betreiberstandort: str | None = None,
 ) -> str:
     now = now or _now()
     auth_time = auth_time or now
@@ -32,6 +33,7 @@ def create_jwt(
             name=name,
             email=email,
             nbs_access=nbs_access,
+            betreiberstandort=betreiberstandort,
             iat=now,
             exp=now + _lifetime(),
             auth_time=int(auth_time.timestamp()),

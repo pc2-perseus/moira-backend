@@ -15,11 +15,16 @@ class TokenCommand(Command):
         parser.add_argument("--subject", required=True)
         parser.add_argument("--name", required=True)
         parser.add_argument("--email", required=True)
-        parser.add_argument(
+        # a token acts either for NBS users or for a single Betreiberstandort
+        scope = parser.add_mutually_exclusive_group(required=True)
+        scope.add_argument(
             "--nbs-access",
-            required=True,
             type=json.loads,
             help='NBS-to-provider grants as JSON, e.g. {"01": ["01", "02"]}',
+        )
+        scope.add_argument(
+            "--betreiberstandort",
+            help="Code (id_for_cid) of the Betreiberstandort the token acts for",
         )
 
     def execute(self, arguments: Namespace) -> None:
@@ -29,7 +34,8 @@ class TokenCommand(Command):
             sub=arguments.subject.strip(),
             name=arguments.name.strip(),
             email=arguments.email.strip(),
-            nbs_access=arguments.nbs_access,
+            nbs_access=arguments.nbs_access or {},
+            betreiberstandort=(arguments.betreiberstandort or "").strip() or None,
             iat=now,
             exp=now + timedelta(days=settings.get(env="SERVICE_TOKEN_LIFETIME_DAYS")),
             auth_time=int(now.timestamp()),

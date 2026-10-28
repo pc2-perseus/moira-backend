@@ -13,6 +13,8 @@ class Token(BaseModel):
     name: str = Field(min_length=1)
     email: str = Field(min_length=1)
     nbs_access: dict[str, list[str]]
+    # id_for_cid of the Betreiberstandort this token acts for, unset for NBS users
+    betreiberstandort: str | None = None
     renew_until: datetime | None = None
 
 
@@ -32,6 +34,7 @@ class User(BaseModel):
     name: str
     email: str
     nbs_access: dict[str, list[str]]
+    betreiberstandort: str | None = None
 
 
 class NBSAccess(BaseModel):

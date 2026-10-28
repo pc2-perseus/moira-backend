@@ -20,6 +20,7 @@ def test_me_returns_user(client):
             "name": "Stella Siegen",
             "email": "staff-siegen@example.com",
             "nbs_access": {"01": ["01", "02"]},
+            "betreiberstandort": None,
         }
     }
 
