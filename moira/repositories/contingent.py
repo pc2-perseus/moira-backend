@@ -3,7 +3,7 @@ from datetime import datetime
 
 from sqlmodel import Session, col, select
 
-from moira.models import Contingent, NBSContingent
+from moira.models import Contingent, NBSContingent, OrgUnit, ResearchUnit
 from moira.repositories import Repository
 
 
@@ -60,3 +60,15 @@ class ContingentRepository(Repository[Contingent]):
         for entity in saved:
             self.session.refresh(entity)
         return saved
+
+    def unit_parent_id(
+        self, *, org_unit_id: int | None, research_unit_id: int | None
+    ) -> int | None:
+        """The parent OrgUnit of a unit, None for a root OrgUnit."""
+        if org_unit_id is not None:
+            org_unit = self.session.get(OrgUnit, org_unit_id)
+            return org_unit.parent_id if org_unit is not None else None
+        if research_unit_id is not None:
+            research_unit = self.session.get(ResearchUnit, research_unit_id)
+            return research_unit.parent_id if research_unit is not None else None
+        return None

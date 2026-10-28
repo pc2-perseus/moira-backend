@@ -82,14 +82,16 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
         nbs_end = as_utc(nbs_contingent.end_date)
         assert nbs_contingent.id is not None
 
-        phases = self.repository.find_by(
-            nbs_contingent_id=nbs_contingent.id,
-            org_unit_id=org_unit_id,
-            research_unit_id=research_unit_id,
-        )
+        all_contingents = self.repository.find_by(nbs_contingent_id=nbs_contingent.id)
+        phases = [
+            c
+            for c in all_contingents
+            if c.org_unit_id == org_unit_id and c.research_unit_id == research_unit_id
+        ]
 
         # A phase that has not started yet (e.g. created earlier today) is not history,
-        # so correcting it must not create yet another overlapping phase.
+        # so correcting it must not create yet another overlapping phase. The affected
+        # contingents of other units were already moved on by the first request.
         pending = next((c for c in phases if as_utc(c.start_date) > now), None)
         if pending is not None:
             pending.relative_share = relative_share
@@ -114,8 +116,100 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
             end_date=nbs_end,
             relative_share=relative_share,
         )
-        if running is None:
-            return self.repository.save_all([phase])[0]
+        changed: list[Contingent] = []
+        if running is not None:
+            running.end_date = start
+            changed.append(running)
 
-        running.end_date = start
-        return self.repository.save_all([running, phase])[1]
+        # A changed share (or a new unit) changes the fractions of the siblings and with
+        # them the absolute values below them. Their relative shares stay as they are, but
+        # as a contingent is calculated at its start they need a new phase from the moment
+        # the new phase starts.
+        changed.extend(
+            self._continue_affected(
+                all_contingents=all_contingents,
+                unit_parent_id=self.repository.unit_parent_id(
+                    org_unit_id=org_unit_id, research_unit_id=research_unit_id
+                ),
+                org_unit_id=org_unit_id,
+                research_unit_id=research_unit_id,
+                now=now,
+                start=start,
+                end=nbs_end,
+            )
+        )
+        return self.repository.save_all([*changed, phase])[-1]
+
+    @staticmethod
+    def _continue_affected(
+        all_contingents: list[Contingent],
+        unit_parent_id: int | None,
+        org_unit_id: int | None,
+        research_unit_id: int | None,
+        now: datetime,
+        start: datetime,
+        end: datetime,
+    ) -> list[Contingent]:
+        """
+        Ends the running contingents of the siblings of a unit and of everything below
+        the unit and its siblings at `start` and returns the old and the continued phases.
+        Contingents that started at `start` themselves are consistent already, because
+        every contingent is calculated with the ones active at its start.
+        """
+        if start >= end:
+            return []
+
+        def is_unit(c: Contingent) -> bool:
+            return (
+                c.org_unit_id == org_unit_id and c.research_unit_id == research_unit_id
+            )
+
+        running = [
+            c
+            for c in all_contingents
+            if as_utc(c.start_date) <= now < as_utc(c.end_date)
+            and as_utc(c.start_date) < start
+            and not is_unit(c)
+        ]
+        # units that already got a phase starting later need nothing more
+        moved_on = {
+            (c.org_unit_id, c.research_unit_id)
+            for c in all_contingents
+            if as_utc(c.start_date) > now
+        }
+
+        affected = {id(c) for c in running if _parent_id(c) == unit_parent_id}
+        # org units whose children are affected: the siblings and the unit itself
+        org_ids = {c.org_unit_id for c in running if id(c) in affected} - {None}
+        if org_unit_id is not None:
+            org_ids.add(org_unit_id)
+
+        changed = True
+        while changed:
+            changed = False
+            for c in running:
+                if id(c) not in affected and _parent_id(c) in org_ids:
+                    affected.add(id(c))
+                    changed = True
+                    if c.org_unit_id is not None:
+                        org_ids.add(c.org_unit_id)
+
+        result: list[Contingent] = []
+        for c in running:
+            if id(c) not in affected or (c.org_unit_id, c.research_unit_id) in moved_on:
+                continue
+            c.end_date = start
+            result.extend(
+                [
+                    c,
+                    Contingent(
+                        nbs_contingent_id=c.nbs_contingent_id,
+                        org_unit_id=c.org_unit_id,
+                        research_unit_id=c.research_unit_id,
+                        start_date=start,
+                        end_date=end,
+                        relative_share=c.relative_share,
+                    ),
+                ]
+            )
+        return result

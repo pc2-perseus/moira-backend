@@ -314,3 +314,110 @@ def test_expired_nbs_contingent_is_rejected(client, data, setup, database_sessio
 
 def test_requires_token(client, data, setup):
     assert client.get("/contingent").status_code == 401
+
+
+def phases(client, data, setup) -> dict[tuple[str, int], list[dict]]:
+    response = client.get(
+        "/contingent", params={"nbs_id": data["nbs_01"]}, headers=NBS_HEADERS
+    )
+    result: dict[tuple[str, int], list[dict]] = {}
+    for entry in response.json()["contingents"]:
+        key = (
+            ("org", entry["org_unit_id"])
+            if entry["org_unit_id"]
+            else ("research", entry["research_unit_id"])
+        )
+        result.setdefault(key, []).append(entry)
+    return result
+
+
+def create_tree(client, data, setup):
+    # A (1) and B (1) below the root, R (3) and S (1) below A
+    create(client, data, setup, org_unit_id=setup["org_a"])
+    create(client, data, setup, org_unit_id=setup["org_b"])
+    for unit, share in (("research_r", 3), ("research_s", 1)):
+        create(
+            client,
+            data,
+            setup,
+            org_unit_id=None,
+            research_unit_id=setup[unit],
+            relative_share=share,
+        )
+
+
+def test_changing_a_share_moves_siblings_and_everything_below_to_a_new_phase(
+    client, data, setup
+):
+    create_tree(client, data, setup)
+    # the structure is only a day old, so use the next day for the change
+    with_later_clock = datetime(2027, 3, 11, 9, tzinfo=UTC)
+    client.app.state.container.clock.override(Object(lambda: with_later_clock))
+
+    response = create(client, data, setup, org_unit_id=setup["org_a"], relative_share=2)
+    assert response.status_code == 200
+
+    result = phases(client, data, setup)
+    new_start = "2027-03-12T00:00:00Z"
+    for key in (
+        ("org", setup["org_a"]),
+        ("org", setup["org_b"]),
+        ("research", setup["research_r"]),
+        ("research", setup["research_s"]),
+    ):
+        old, new = result[key]
+        assert old["end_date"] == new_start, key
+        assert new["start_date"] == new_start, key
+        assert new["end_date"] == END_ISO, key
+    # the relative shares of the untouched units are carried over
+    assert result[("org", setup["org_b"])][1]["relative_share"] == 1
+    assert result[("research", setup["research_r"])][1]["relative_share"] == 3
+    # A = 1000 * 2/3, B = 1000 * 1/3, R = A * 3/4, S = A * 1/4
+    assert {key: value[-1]["absolute_value"] for key, value in result.items()} == {
+        ("org", setup["org_a"]): 666,
+        ("org", setup["org_b"]): 333,
+        ("research", setup["research_r"]): 500,
+        ("research", setup["research_s"]): 166,
+    }
+    # the history shows what was valid before
+    assert result[("org", setup["org_a"])][0]["absolute_value"] == 500
+    assert result[("research", setup["research_r"])][0]["absolute_value"] == 375
+
+
+def test_units_of_other_branches_keep_their_phase(client, data, setup):
+    create_tree(client, data, setup)
+    with_later_clock = datetime(2027, 3, 11, 9, tzinfo=UTC)
+    client.app.state.container.clock.override(Object(lambda: with_later_clock))
+
+    # S below A changes: only R is a sibling, A and B are untouched
+    create(
+        client,
+        data,
+        setup,
+        org_unit_id=None,
+        research_unit_id=setup["research_s"],
+        relative_share=3,
+    )
+
+    result = phases(client, data, setup)
+    assert len(result[("org", setup["org_a"])]) == 1
+    assert len(result[("org", setup["org_b"])]) == 1
+    assert len(result[("research", setup["research_r"])]) == 2
+    assert len(result[("research", setup["research_s"])]) == 2
+    assert result[("research", setup["research_r"])][-1]["absolute_value"] == 250
+    assert result[("research", setup["research_s"])][-1]["absolute_value"] == 250
+
+
+def test_correcting_on_the_same_day_does_not_move_siblings_again(client, data, setup):
+    create_tree(client, data, setup)
+    with_later_clock = datetime(2027, 3, 11, 9, tzinfo=UTC)
+    client.app.state.container.clock.override(Object(lambda: with_later_clock))
+
+    create(client, data, setup, org_unit_id=setup["org_a"], relative_share=2)
+    create(client, data, setup, org_unit_id=setup["org_a"], relative_share=3)
+
+    result = phases(client, data, setup)
+    assert all(len(value) == 2 for value in result.values())
+    assert result[("org", setup["org_a"])][-1]["relative_share"] == 3
+    # A = 1000 * 3/4
+    assert result[("org", setup["org_a"])][-1]["absolute_value"] == 750
