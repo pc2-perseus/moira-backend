@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
+    from moira.models.contingent import Contingent
     from moira.models.nbs import NBS
     from moira.models.research_unit import ResearchUnit
 
@@ -22,3 +23,4 @@ class OrgUnit(SQLModel, table=True):
     )
     children: list[OrgUnit] = Relationship(back_populates="parent")
     research_units: list[ResearchUnit] = Relationship(back_populates="parent")
+    contingents: list[Contingent] = Relationship(back_populates="org_unit")

@@ -6,6 +6,7 @@ from moira.models.link import ResearchUnitToBetreiberStandort
 from moira.models.org_unit import OrgUnit
 
 if TYPE_CHECKING:
+    from moira.models.contingent import Contingent
     from moira.models.nbs import NBS
 
 
@@ -22,3 +23,4 @@ class ResearchUnit(SQLModel, table=True):
     betreiberstandort_links: list[ResearchUnitToBetreiberStandort] = Relationship(
         back_populates="research_unit"
     )
+    contingents: list[Contingent] = Relationship(back_populates="research_unit")
