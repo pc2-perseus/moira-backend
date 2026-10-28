@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from moira.api.endpoints import (
     betreiberstandort,
+    contingent,
     nbs,
     nbs_contingent,
     org_unit,
@@ -19,3 +20,4 @@ router.include_router(org_unit.router)
 router.include_router(research_unit.router)
 router.include_router(resource.router)
 router.include_router(nbs_contingent.router)
+router.include_router(contingent.router)

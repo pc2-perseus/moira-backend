@@ -1,9 +1,13 @@
+from collections.abc import Callable
+from datetime import datetime
+
 from dependency_injector.containers import DeclarativeContainer, WiringConfiguration
 from dependency_injector.providers import (
     ContextLocalResource,
     ContextLocalSingleton,
     Factory,
     List,
+    Object,
     Provider,
     Resource,
     Singleton,
@@ -14,12 +18,15 @@ from starlette.requests import Request
 from moira.db.database import Database, database_lifecycle
 from moira.db.session import request_session
 from moira.repositories.betreiberstandort import BetreiberStandortRepository
+from moira.repositories.contingent import ContingentRepository
 from moira.repositories.nbs import NBSRepository
 from moira.repositories.nbs_contingent import NBSContingentRepository
 from moira.repositories.org_unit import OrgUnitRepository
 from moira.repositories.research_unit import ResearchUnitRepository
 from moira.repositories.resource import ResourceRepository
 from moira.services import (
+    ContingentPhaseService,
+    ContingentValueService,
     EntitlementService,
     JWTService,
     KeycloakService,
@@ -32,6 +39,11 @@ from moira.services import (
     TransactionService,
     ValidationService,
 )
+from moira.services.contingent.repository import (
+    RepositoryContingentPhaseService,
+    RepositoryContingentValueService,
+)
+from moira.services.contingent.time import utc_now
 from moira.services.jwt.pyjwt import PyJWTService
 from moira.services.keycloak.keycloak import KeycloakOpenIDService
 from moira.services.nbs_access.repository import RepositoryNBSAccessService
@@ -46,6 +58,10 @@ from moira.services.security.jwt import JwtSecurity
 from moira.services.settings.pydantic import PydanticSettingsService
 from moira.services.validation import ParentValidation
 from moira.services.validation.composite import CompositeValidationService
+from moira.services.validation.contingent import (
+    ContingentUnitValidator,
+    ContingentValidation,
+)
 from moira.services.validation.nbs_contingent import (
     NBSContingentNBSValidator,
     NBSContingentResourceValidator,
@@ -102,6 +118,10 @@ class Container(DeclarativeContainer):
         NBSContingentRepository, session=session
     )
 
+    contingent_repository: Provider[ContingentRepository] = Factory(
+        ContingentRepository, session=session
+    )
+
     # Auth services
     jwt_service: Provider[JWTService] = Singleton(
         PyJWTService,
@@ -130,6 +150,7 @@ class Container(DeclarativeContainer):
     )
 
     # Business services
+    clock: Provider[Callable[[], datetime]] = Object(utc_now)
     nbs_access_service: Provider[NBSAccessService] = Factory(
         RepositoryNBSAccessService,
         repository=nbs_repository,
@@ -163,4 +184,20 @@ class Container(DeclarativeContainer):
                 Factory(NBSContingentResourceValidator, repository=resource_repository),
             ),
         )
+    )
+    contingent_validator: Provider[ValidationService[ContingentValidation]] = Factory(
+        CompositeValidationService,
+        validators=List(
+            Factory(
+                ContingentUnitValidator,
+                org_unit_repository=org_unit_repository,
+                research_unit_repository=research_unit_repository,
+            ),
+        ),
+    )
+    contingent_value_service: Provider[ContingentValueService] = Factory(
+        RepositoryContingentValueService, repository=contingent_repository
+    )
+    contingent_phase_service: Provider[ContingentPhaseService] = Factory(
+        RepositoryContingentPhaseService, repository=contingent_repository
     )

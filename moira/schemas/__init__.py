@@ -1,5 +1,9 @@
 from .betreiberstandort import BetreiberStandorteResponse as BetreiberStandorteResponse
 from .betreiberstandort import BetreiberStandortRead as BetreiberStandortRead
+from .contingent import ContingentRead as ContingentRead
+from .contingent import ContingentRequestModel as ContingentRequestModel
+from .contingent import ContingentResponse as ContingentResponse
+from .contingent import ContingentsResponse as ContingentsResponse
 from .nbs import NBSListResponse as NBSListResponse
 from .nbs import NBSRead as NBSRead
 from .nbs_contingent import NBSContingentRead as NBSContingentRead

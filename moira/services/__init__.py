@@ -1,3 +1,5 @@
+from .contingent import ContingentPhaseService as ContingentPhaseService
+from .contingent import ContingentValueService as ContingentValueService
 from .jwt import JWTService as JWTService
 from .keycloak import KeycloakService as KeycloakService
 from .nbs_access import NBSAccessService as NBSAccessService
