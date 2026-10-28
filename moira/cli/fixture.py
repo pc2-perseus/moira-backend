@@ -32,6 +32,9 @@ from moira.models import (
 )
 from moira.models.resource import ResourceType
 
+# storage contingents are stored in bytes, the frontend shows TB
+TERABYTE = 10**12
+
 
 def load_fixtures(session: Session) -> None:
     # Betreiberstandorte (Tier-3 providers)
@@ -138,7 +141,13 @@ def load_fixtures(session: Session) -> None:
             1_000,
             ResourceType.CUMULATIVE,
         ),
-        ("Projektspeicherplatz", "PROJECT-STORAGE", "TB", 1, ResourceType.SNAPSHOT),
+        (
+            "Projektspeicherplatz",
+            "PROJECT-STORAGE",
+            "TB",
+            TERABYTE,
+            ResourceType.SNAPSHOT,
+        ),
     ]:
         alpha_resources[short_code] = _get_or_create_resource(
             session=session,
@@ -151,13 +160,14 @@ def load_fixtures(session: Session) -> None:
         )
 
     # contingents of NBS Siegen at Betreiberstandort Alpha (values in the base unit)
-    start = datetime(2027, 1, 1, tzinfo=UTC)
-    end = datetime(2028, 1, 1, tzinfo=UTC)
+    # the allocation runs from 2026-12-01 to 2031-11-30 (end date exclusive)
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    end = datetime(2031, 12, 1, tzinfo=UTC)
     for short_code, value in [
         ("CPU", 50_000_000),  # 50 Millionen core hours
         ("GPU-GB300", 200_000),  # 200 Tausend core hours
         ("GPU-GH200", 100_000),
-        ("PROJECT-STORAGE", 500),  # 500 TB
+        ("PROJECT-STORAGE", 500 * TERABYTE),  # 500 TB, stored in bytes
     ]:
         _get_or_create_nbs_contingent(
             session=session,
@@ -187,11 +197,13 @@ def _get_or_create_nbs_contingent(
             NBSContingent.nbs_id == nbs.id,
             NBSContingent.betreiberstandort_id == standort.id,
             NBSContingent.resource_id == resource.id,
-            NBSContingent.start_date == start_date,
-            NBSContingent.end_date == end_date,
         )
     ).first()
-    if entry is None:
+    if entry is not None:
+        entry.value = value
+        entry.start_date = start_date
+        entry.end_date = end_date
+    else:
         entry = NBSContingent(
             nbs_id=nbs.id,
             betreiberstandort_id=standort.id,
@@ -201,7 +213,7 @@ def _get_or_create_nbs_contingent(
             end_date=end_date,
         )
         session.add(entry)
-        session.flush()
+    session.flush()
     return entry
 
 
@@ -231,7 +243,12 @@ def _get_or_create_resource(
             type=type,
         )
         session.add(entry)
-        session.flush()
+    else:
+        entry.name = name
+        entry.unit = unit
+        entry.unit_factor = unit_factor
+        entry.type = type
+    session.flush()
     return entry
 
 
