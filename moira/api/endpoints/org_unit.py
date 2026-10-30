@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from moira.container import Container
 from moira.models import OrgUnit
@@ -96,6 +96,30 @@ def create_orgunit(
         entity=OrgUnit.model_validate(org_unit, update={"nbs_id": nbs_access.nbs_id})
     )
     return OrgUnitResponse.model_validate({"org_unit": saved})
+
+
+@router.delete("/{id}", status_code=204)
+@inject
+def delete_org_unit(
+    id: int,
+    org_unit_repository: Annotated[
+        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+    ],
+    security: Annotated[Security, Depends(Provide[Container.security])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
+    nbs_id: Annotated[int, Query(gt=0)],
+) -> Response:
+    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    stored = org_unit_repository.find(id=id)
+
+    if stored is None or stored.nbs_id != nbs_access.nbs_id:
+        raise HTTPException(status_code=404, detail="Org unit not found")
+
+    org_unit_repository.delete(entity=stored)
+
+    return Response(status_code=204)
 
 
 @router.put("/{id}")

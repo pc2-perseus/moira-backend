@@ -20,6 +20,8 @@ class OrgUnitResponse(BaseModel):
 
 
 class OrgUnitRequestModel(BaseModel):
-    name: str
-    short_code: str
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1)
+    short_code: str = Field(min_length=1)
     parent_id: int | None = None

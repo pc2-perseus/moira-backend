@@ -1,5 +1,67 @@
-from moira.models import NBSToBetreiberStandort, OrgUnit, ResearchUnit
-from tests.services.jwt.helper import create_jwt
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import select
+
+from moira.models import (
+    NBS,
+    BetreiberStandort,
+    NBSToBetreiberStandort,
+    OrgUnit,
+    ResearchUnit,
+    ResearchUnitToBetreiberStandort,
+)
+from tests.services.jwt.helper import create_jwt, multi_nbs_headers
+
+
+@pytest.fixture
+def headers():
+    return multi_nbs_headers({"01": ["01"]})
+
+
+@pytest.fixture
+def tree(database_session, data):
+    for id, parent, nbs in [
+        (10, None, "01"),
+        (11, 10, "01"),
+        (12, 11, "01"),
+        (20, None, "01"),
+        (30, None, "02"),
+    ]:
+        database_session.add(
+            OrgUnit(
+                id=id,
+                name=f"Org {id}",
+                short_code=f"O{id}",
+                nbs_id=data[f"nbs_{nbs}"],
+                parent_id=parent,
+            )
+        )
+        database_session.flush()
+    for id, parent, nbs, provider in [
+        (100, 10, "01", "01"),
+        (101, 12, "01", "01"),
+        (102, None, "01", "01"),
+        (103, 30, "02", "03"),
+    ]:
+        database_session.add(
+            ResearchUnit(
+                id=id,
+                name=f"Research {id}",
+                short_code=f"R{id}",
+                nbs_id=data[f"nbs_{nbs}"],
+                parent_id=parent,
+            )
+        )
+        database_session.flush()
+        database_session.add(
+            ResearchUnitToBetreiberStandort(
+                research_unit_id=id,
+                betreiberstandort_id=data[f"bs_{provider}"],
+                cid=f"{provider}-{nbs}-{id:06d}",
+            )
+        )
+    database_session.commit()
 
 
 def test_units_are_limited_to_granted_nbs(database_session, data, client):
@@ -97,3 +159,102 @@ def test_betreiberstandort_lists_all_assigned_nbs(database_session, data, client
         data["nbs_01"],
         data["nbs_02"],
     ]
+
+
+@pytest.mark.parametrize("parent", [None, 10])
+def test_create_and_update_units(client, data, headers, tree, parent):
+    body = {"name": "  New unit  ", "short_code": "  NEW  ", "parent_id": parent}
+    query = {"nbs_id": data["nbs_01"]}
+    response = client.post("/org-unit", params=query, headers=headers, json=body)
+    assert response.status_code == 200
+    unit = response.json()["org-unit"]
+    assert unit["name"] == "New unit"
+    assert unit["short_code"] == "NEW"
+    assert unit["parent_id"] == parent
+    assert unit["nbs_id"] == data["nbs_01"]
+
+    response = client.put(
+        f"/org-unit/{unit['id']}",
+        params=query,
+        headers=headers,
+        json={**body, "name": " Updated "},
+    )
+    assert response.status_code == 200
+    updated = response.json()["org-unit"]
+    assert updated == {**unit, "name": "Updated"}
+    listed = client.get("/org-unit", params=query, headers=headers).json()["org-units"]
+    assert updated in listed
+
+
+def test_create_rejects_blank_name(client, data, headers):
+    response = client.post(
+        "/org-unit",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+        json={"name": " \t ", "short_code": "V"},
+    )
+    assert response.status_code == 422
+
+
+def test_reject_research_unit_as_parent(client, data, headers, tree):
+    response = client.post(
+        "/org-unit",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+        json={"name": "Unit", "short_code": "U", "parent_id": 102},
+    )
+    assert response.status_code == 422
+
+
+def test_reject_org_cycles(client, data, headers, tree):
+    response = client.put(
+        "/org-unit/10",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+        json={"name": "Org", "short_code": "O", "parent_id": 12},
+    )
+    assert response.status_code == 422
+
+
+def test_org_deletion_removes_only_its_subtree(
+    client, database_session, data, headers, tree
+):
+    response = client.delete(
+        "/org-unit/10", params={"nbs_id": data["nbs_01"]}, headers=headers
+    )
+    assert response.status_code == 204
+    assert response.content == b""
+    database_session.expire_all()
+    assert {unit.id for unit in database_session.exec(select(OrgUnit))} == {20, 30}
+    assert {unit.id for unit in database_session.exec(select(ResearchUnit))} == {
+        102,
+        103,
+    }
+    assert {
+        link.research_unit_id
+        for link in database_session.exec(select(ResearchUnitToBetreiberStandort))
+    } == {102, 103}
+    assert len(database_session.exec(select(NBS)).all()) == 2
+    assert len(database_session.exec(select(BetreiberStandort)).all()) == 3
+    assert len(database_session.exec(select(NBSToBetreiberStandort)).all()) == 3
+
+
+def test_failed_subtree_deletion_rolls_back_everything(
+    client, database_session, data, headers, tree
+):
+    database_session.exec(
+        text(
+            "CREATE TRIGGER prevent_delete BEFORE DELETE ON orgunit WHEN OLD.id = 10 BEGIN SELECT RAISE(ABORT, 'Deletion failed'); END"
+        )
+    )
+    database_session.commit()
+    with pytest.raises(IntegrityError):
+        client.delete(
+            "/org-unit/10", params={"nbs_id": data["nbs_01"]}, headers=headers
+        )
+    database_session.expire_all()
+    assert len(database_session.exec(select(OrgUnit)).all()) == 5
+    assert len(database_session.exec(select(ResearchUnit)).all()) == 4
+    assert (
+        len(database_session.exec(select(ResearchUnitToBetreiberStandort)).all()) == 4
+    )

@@ -18,9 +18,10 @@ class ResearchUnit(SQLModel, table=True):
     short_code: str
     nbs_id: int = Field(foreign_key="nbs.id")
     nbs: NBS = Relationship(back_populates="research_units")
-    parent_id: int = Field(foreign_key="orgunit.id")
-    parent: OrgUnit = Relationship(back_populates="research_units")
+    parent_id: int | None = Field(default=None, foreign_key="orgunit.id")
+    parent: OrgUnit | None = Relationship(back_populates="research_units")
     betreiberstandort_links: list[ResearchUnitToBetreiberStandort] = Relationship(
-        back_populates="research_unit"
+        back_populates="research_unit",
+        sa_relationship_kwargs={"cascade": "all, delete"},
     )
     contingents: list[Contingent] = Relationship(back_populates="research_unit")

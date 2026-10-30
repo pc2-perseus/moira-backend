@@ -17,6 +17,14 @@ class Repository[T: SQLModel](ABC):
         self.session.refresh(entity)
         return entity
 
+    def delete(self, entity: T) -> None:
+        try:
+            self.session.delete(entity)
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+
     @abstractmethod
     def find_by(self) -> list[T]:
         """Return matching records; implementations declare optional keyword filters."""

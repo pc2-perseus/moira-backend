@@ -1,9 +1,10 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from moira.container import Container
+from moira.core.exceptions import NotFoundError
 from moira.models import ResearchUnit
 from moira.repositories.research_unit import ResearchUnitRepository
 from moira.schemas import (
@@ -30,6 +31,7 @@ def get_research_units_for_nbs_of_user(
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitsResponse:
     nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+
     return ResearchUnitsResponse.model_validate(
         {"research_units": research_unit_repository.find_by(nbs_id=nbs_access.nbs_id)}
     )
@@ -63,7 +65,32 @@ def create_research_unit(
             research_unit, update={"nbs_id": nbs_access.nbs_id}
         )
     )
+
     return ResearchUnitResponse.model_validate({"research_unit": saved})
+
+
+@router.delete("/{id}", status_code=204)
+@inject
+def delete_research_unit(
+    id: int,
+    research_unit_repository: Annotated[
+        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+    ],
+    security: Annotated[Security, Depends(Provide[Container.security])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
+    nbs_id: Annotated[int, Query(gt=0)],
+) -> Response:
+    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    stored = research_unit_repository.find(id=id)
+
+    if stored is None or stored.nbs_id != nbs_access.nbs_id:
+        raise NotFoundError("Research unit not found")
+
+    research_unit_repository.delete(entity=stored)
+
+    return Response(status_code=204)
 
 
 @router.put("/{id}")
@@ -95,4 +122,5 @@ def update_research_unit(
     )
     stored.sqlmodel_update(research_unit.model_dump())
     saved = research_unit_repository.save(entity=stored)
+
     return ResearchUnitResponse.model_validate({"research_unit": saved})

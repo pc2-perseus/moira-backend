@@ -1,0 +1,125 @@
+import pytest
+from sqlmodel import select
+
+from moira.models import (
+    BetreiberStandort,
+    OrgUnit,
+    ResearchUnit,
+    ResearchUnitToBetreiberStandort,
+)
+from tests.services.jwt.helper import multi_nbs_headers
+
+
+@pytest.fixture
+def headers():
+    return multi_nbs_headers({"01": ["01"]})
+
+
+@pytest.fixture
+def tree(database_session, data):
+    for id, parent, nbs in [
+        (10, None, "01"),
+        (11, 10, "01"),
+        (12, 11, "01"),
+        (20, None, "01"),
+        (30, None, "02"),
+    ]:
+        database_session.add(
+            OrgUnit(
+                id=id,
+                name=f"Org {id}",
+                short_code=f"O{id}",
+                nbs_id=data[f"nbs_{nbs}"],
+                parent_id=parent,
+            )
+        )
+        database_session.flush()
+    for id, parent, nbs, provider in [
+        (100, 10, "01", "01"),
+        (101, 12, "01", "01"),
+        (102, None, "01", "01"),
+        (103, 30, "02", "03"),
+    ]:
+        database_session.add(
+            ResearchUnit(
+                id=id,
+                name=f"Research {id}",
+                short_code=f"R{id}",
+                nbs_id=data[f"nbs_{nbs}"],
+                parent_id=parent,
+            )
+        )
+        database_session.flush()
+        database_session.add(
+            ResearchUnitToBetreiberStandort(
+                research_unit_id=id,
+                betreiberstandort_id=data[f"bs_{provider}"],
+                cid=f"{provider}-{nbs}-{id:06d}",
+            )
+        )
+    database_session.commit()
+
+
+@pytest.mark.parametrize("parent", [None, 10])
+def test_create_and_update_units(client, data, headers, tree, parent):
+    body = {"name": "  New unit  ", "short_code": "  NEW  ", "parent_id": parent}
+    query = {"nbs_id": data["nbs_01"]}
+    response = client.post("/research-unit", params=query, headers=headers, json=body)
+    assert response.status_code == 200
+    unit = response.json()["research-unit"]
+    assert unit["name"] == "New unit"
+    assert unit["short_code"] == "NEW"
+    assert unit["parent_id"] == parent
+    assert unit["nbs_id"] == data["nbs_01"]
+
+    response = client.put(
+        f"/research-unit/{unit['id']}",
+        params=query,
+        headers=headers,
+        json={**body, "name": " Updated "},
+    )
+    assert response.status_code == 200
+    updated = response.json()["research-unit"]
+    assert updated == {**unit, "name": "Updated"}
+    listed = client.get("/research-unit", params=query, headers=headers).json()[
+        "research-units"
+    ]
+    assert updated in listed
+
+
+def test_update_rejects_blank_short_code(client, data, headers, tree):
+    response = client.put(
+        "/research-unit/100",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+        json={"name": "Valid", "short_code": " \t "},
+    )
+    assert response.status_code == 422
+
+
+def test_reject_research_unit_as_parent(client, data, headers, tree):
+    response = client.post(
+        "/research-unit",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+        json={"name": "Unit", "short_code": "U", "parent_id": 102},
+    )
+    assert response.status_code == 422
+
+
+def test_research_deletion_cleans_links_and_preserves_parent(
+    client, database_session, data, headers, tree
+):
+    response = client.delete(
+        "/research-unit/100", params={"nbs_id": data["nbs_01"]}, headers=headers
+    )
+    assert response.status_code == 204
+    assert response.content == b""
+    database_session.expire_all()
+    assert database_session.get(ResearchUnit, 100) is None
+    assert {
+        link.research_unit_id
+        for link in database_session.exec(select(ResearchUnitToBetreiberStandort))
+    } == {101, 102, 103}
+    assert len(database_session.exec(select(OrgUnit)).all()) == 5
+    assert len(database_session.exec(select(BetreiberStandort)).all()) == 3
