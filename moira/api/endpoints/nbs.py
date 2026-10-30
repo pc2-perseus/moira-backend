@@ -21,6 +21,10 @@ def get(
 ) -> NBSListResponse:
     user = security.get_user()
 
-    return NBSListResponse.model_validate(
-        {"nbs": nbs_repository.find_by(codes=user.nbs_access)}
-    )
+    # a Betreiberstandort sees all NBS assigned to it, an NBS only its own
+    if user.betreiberstandort is not None:
+        nbs = nbs_repository.find_by(betreiberstandort_code=user.betreiberstandort)
+    else:
+        nbs = nbs_repository.find_by(codes=user.nbs_access)
+
+    return NBSListResponse.model_validate({"nbs": nbs})

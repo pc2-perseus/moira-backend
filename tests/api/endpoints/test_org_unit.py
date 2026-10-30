@@ -1,4 +1,4 @@
-from moira.models import OrgUnit, ResearchUnit
+from moira.models import NBSToBetreiberStandort, OrgUnit, ResearchUnit
 from tests.services.jwt.helper import create_jwt
 
 
@@ -73,3 +73,27 @@ def test_token_without_nbs_grants_cannot_access_units(database_session, data, cl
             endpoint, params={"nbs_id": data["nbs_01"]}, headers=headers
         )
         assert response.status_code == 403
+
+
+def test_betreiberstandort_lists_all_assigned_nbs(database_session, data, client):
+    database_session.add(
+        NBSToBetreiberStandort(
+            nbs_id=data["nbs_02"], betreiberstandort_id=data["bs_01"]
+        )
+    )
+    database_session.commit()
+
+    token = create_jwt(
+        sub="test",
+        name="Standort",
+        email="standort@example.com",
+        nbs_access={},
+        betreiberstandort="01",
+    )
+    response = client.get("/nbs", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert [nbs["id"] for nbs in response.json()["nbs"]] == [
+        data["nbs_01"],
+        data["nbs_02"],
+    ]
