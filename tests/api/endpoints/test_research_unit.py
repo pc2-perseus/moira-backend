@@ -85,6 +85,9 @@ def test_create_and_update_units(client, data, headers, tree, parent):
         "research-units"
     ]
     assert updated in listed
+    detail = client.get(f"/research-unit/{unit['id']}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["research-unit"] == updated
 
 
 def test_update_rejects_blank_short_code(client, data, headers, tree):

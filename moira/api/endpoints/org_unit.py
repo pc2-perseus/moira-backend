@@ -42,6 +42,27 @@ def get_org_units_for_nbs_of_user(
     )
 
 
+@router.get("/{id}")
+@inject
+def get_org_unit(
+    id: Annotated[int, Path(gt=0)],
+    org_unit_repository: Annotated[
+        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+    ],
+    security: Annotated[Security, Depends(Provide[Container.security])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
+) -> OrgUnitResponse:
+    user = security.get_user()
+    unit = org_unit_repository.find(id=id)
+    if unit is None:
+        raise HTTPException(status_code=404, detail="Org unit not found")
+    nbs_access_service.get_access(user=user, nbs_id=unit.nbs_id)
+
+    return OrgUnitResponse.model_validate({"org_unit": unit})
+
+
 @router.get("/{id}/research-units")
 @inject
 def get_research_units_for_org_unit(

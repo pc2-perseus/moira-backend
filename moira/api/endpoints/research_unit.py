@@ -37,6 +37,27 @@ def get_research_units_for_nbs_of_user(
     )
 
 
+@router.get("/{id}")
+@inject
+def get_research_unit(
+    id: Annotated[int, Path(gt=0)],
+    research_unit_repository: Annotated[
+        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+    ],
+    security: Annotated[Security, Depends(Provide[Container.security])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
+) -> ResearchUnitResponse:
+    user = security.get_user()
+    unit = research_unit_repository.find(id=id)
+    if unit is None:
+        raise NotFoundError("Research unit not found")
+    nbs_access_service.get_access(user=user, nbs_id=unit.nbs_id)
+
+    return ResearchUnitResponse.model_validate({"research_unit": unit})
+
+
 @router.post("")
 @inject
 def create_research_unit(
