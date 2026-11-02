@@ -123,3 +123,30 @@ def test_research_deletion_cleans_links_and_preserves_parent(
     } == {101, 102, 103}
     assert len(database_session.exec(select(OrgUnit)).all()) == 5
     assert len(database_session.exec(select(BetreiberStandort)).all()) == 3
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"name": "x" * 256, "short_code": "R"},
+        {"name": "Research", "short_code": "x" * 65},
+        {"name": "Research", "short_code": "R", "parent_id": 0},
+    ],
+)
+def test_create_rejects_invalid_fields(client, data, headers, payload):
+    response = client.post(
+        "/research-unit",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+        json=payload,
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_non_positive_path_id_is_rejected(client, data, headers, method):
+    kwargs = {"json": {"name": "R", "short_code": "R"}} if method == "put" else {}
+    response = getattr(client, method)(
+        "/research-unit/0", params={"nbs_id": data["nbs_01"]}, headers=headers, **kwargs
+    )
+    assert response.status_code == 422

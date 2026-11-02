@@ -213,3 +213,17 @@ def test_dates_are_normalized_to_utc(client, data, resources):
     )
     assert response.status_code == 200
     assert response.json()["nbs_contingent"]["start_date"] == "2027-01-01T00:00:00Z"
+
+
+@pytest.mark.parametrize(
+    "method, path", [("GET", "/nbs-contingent/0"), ("PUT", "/nbs-contingent/0")]
+)
+def test_non_positive_path_id_is_rejected(client, data, method, path):
+    response = client.request(
+        method,
+        path,
+        params={"nbs_id": data["nbs_01"]},
+        headers=betreiberstandort_headers("01"),
+        json={},
+    )
+    assert response.status_code == 422

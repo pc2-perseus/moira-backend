@@ -22,6 +22,6 @@ class ResearchUnitResponse(BaseModel):
 class ResearchUnitRequestModel(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    name: str = Field(min_length=1)
-    short_code: str = Field(min_length=1)
-    parent_id: int | None = None
+    name: str = Field(min_length=1, max_length=255)
+    short_code: str = Field(min_length=1, max_length=64)
+    parent_id: int | None = Field(default=None, gt=0)

@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from moira.container import Container
 from moira.core.exceptions import NotFoundError
@@ -72,7 +72,7 @@ def create_research_unit(
 @router.delete("/{id}", status_code=204)
 @inject
 def delete_research_unit(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
@@ -96,7 +96,7 @@ def delete_research_unit(
 @router.put("/{id}")
 @inject
 def update_research_unit(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     research_unit: ResearchUnitRequestModel,
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])

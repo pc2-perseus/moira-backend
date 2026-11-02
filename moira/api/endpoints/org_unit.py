@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from moira.container import Container
 from moira.models import OrgUnit
@@ -45,7 +45,7 @@ def get_org_units_for_nbs_of_user(
 @router.get("/{id}/research-units")
 @inject
 def get_research_units_for_org_unit(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],
@@ -101,7 +101,7 @@ def create_orgunit(
 @router.delete("/{id}", status_code=204)
 @inject
 def delete_org_unit(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],
@@ -125,7 +125,7 @@ def delete_org_unit(
 @router.put("/{id}")
 @inject
 def update_org_unit(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     org_unit: OrgUnitRequestModel,
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])

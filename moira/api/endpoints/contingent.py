@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from moira.container import Container
 from moira.models import Contingent
@@ -74,7 +74,7 @@ def get_contingents(
 @router.get("/{id}")
 @inject
 def get_contingent(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     contingent_repository: Annotated[
         ContingentRepository, Depends(Provide[Container.contingent_repository])
     ],

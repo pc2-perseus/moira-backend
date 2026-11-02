@@ -258,3 +258,27 @@ def test_failed_subtree_deletion_rolls_back_everything(
     assert (
         len(database_session.exec(select(ResearchUnitToBetreiberStandort)).all()) == 4
     )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"name": "x" * 256, "short_code": "O"},
+        {"name": "Org", "short_code": "x" * 65},
+        {"name": "Org", "short_code": "O", "parent_id": 0},
+    ],
+)
+def test_create_rejects_invalid_fields(client, data, headers, payload):
+    response = client.post(
+        "/org-unit", params={"nbs_id": data["nbs_01"]}, headers=headers, json=payload
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_non_positive_path_id_is_rejected(client, data, headers, method):
+    kwargs = {"json": {"name": "Org", "short_code": "O"}} if method == "put" else {}
+    response = getattr(client, method)(
+        "/org-unit/0", params={"nbs_id": data["nbs_01"]}, headers=headers, **kwargs
+    )
+    assert response.status_code == 422

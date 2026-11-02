@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from moira.container import Container
 from moira.models import Resource
@@ -46,7 +46,7 @@ def get_resources(
 @router.get("/{id}")
 @inject
 def get_resource(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     resource_repository: Annotated[
         ResourceRepository, Depends(Provide[Container.resource_repository])
     ],
@@ -100,7 +100,7 @@ def create_resource(
 @router.put("/{id}")
 @inject
 def update_resource(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     resource: ResourceRequestModel,
     resource_repository: Annotated[
         ResourceRepository, Depends(Provide[Container.resource_repository])

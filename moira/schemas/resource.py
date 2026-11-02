@@ -24,8 +24,10 @@ class ResourceResponse(BaseModel):
 
 
 class ResourceRequestModel(BaseModel):
-    name: str
-    short_code: str
-    unit: str
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=255)
+    short_code: str = Field(min_length=1, max_length=64)
+    unit: str = Field(min_length=1, max_length=64)
     unit_factor: int = Field(gt=0)
     type: ResourceType

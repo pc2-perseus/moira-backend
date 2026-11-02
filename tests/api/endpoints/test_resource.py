@@ -154,3 +154,44 @@ def test_write_access_is_limited(client, data, resources):
         == 404
     )
     assert client.get("/resource").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "method, path", [("GET", "/resource/0"), ("PUT", "/resource/0")]
+)
+def test_non_positive_path_id_is_rejected(client, data, method, path):
+    response = client.request(
+        method,
+        path,
+        params={"nbs_id": data["nbs_01"]},
+        headers=betreiberstandort_headers("01"),
+        json={},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"name": ""},
+        {"name": "   "},
+        {"short_code": ""},
+        {"unit": ""},
+        {"name": "x" * 256},
+        {"short_code": "x" * 65},
+        {"unit": "x" * 65},
+    ],
+)
+def test_create_rejects_invalid_text_fields(client, overrides):
+    body = {
+        "name": "GPU",
+        "short_code": "gpu",
+        "unit": "h",
+        "unit_factor": 1,
+        "type": "cumulative",
+        **overrides,
+    }
+    response = client.post(
+        "/resource", json=body, headers=betreiberstandort_headers("01")
+    )
+    assert response.status_code == 422

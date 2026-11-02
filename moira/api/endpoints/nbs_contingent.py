@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
 from moira.container import Container
 from moira.models import NBSContingent
@@ -46,7 +46,7 @@ def get_nbs_contingents(
 @router.get("/{id}")
 @inject
 def get_nbs_contingent(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     nbs_contingent_repository: Annotated[
         NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
     ],
@@ -106,7 +106,7 @@ def create_nbs_contingent(
 @router.put("/{id}")
 @inject
 def update_nbs_contingent(
-    id: int,
+    id: Annotated[int, Path(gt=0)],
     nbs_contingent: NBSContingentRequestModel,
     nbs_contingent_repository: Annotated[
         NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])

@@ -421,3 +421,11 @@ def test_correcting_on_the_same_day_does_not_move_siblings_again(client, data, s
     assert result[("org", setup["org_a"])][-1]["relative_share"] == 3
     # A = 1000 * 3/4
     assert result[("org", setup["org_a"])][-1]["absolute_value"] == 750
+
+
+@pytest.mark.parametrize("method, path", [("GET", "/contingent/0")])
+def test_non_positive_path_id_is_rejected(client, data, method, path):
+    response = client.request(
+        method, path, params={"nbs_id": data["nbs_01"]}, headers=NBS_HEADERS, json={}
+    )
+    assert response.status_code == 422
