@@ -102,9 +102,9 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
             None,
         )
 
-        # The first phase starts today, every further one starts after the running one
-        # (end exclusive, so there is neither a gap nor an overlap).
-        start = tomorrow if running is not None else max(today, nbs_start)
+        # New phases start tomorrow at the earliest. Further edits before they start
+        # update the pending phase above instead of creating another one.
+        start = max(tomorrow, nbs_start)
         if start >= nbs_end:
             raise ValidationError("NBSContingent ends before the new phase would start")
 
@@ -140,6 +140,53 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
         )
         return self.repository.save_all([*changed, phase])[-1]
 
+    def remove(
+        self,
+        nbs_contingent: NBSContingent,
+        org_unit_id: int | None,
+        research_unit_id: int | None,
+        now: datetime,
+    ) -> None:
+        now = as_utc(now)
+        tomorrow = (now + timedelta(days=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        start = max(tomorrow, as_utc(nbs_contingent.start_date))
+        assert nbs_contingent.id is not None
+
+        all_contingents = self.repository.find_by(nbs_contingent_id=nbs_contingent.id)
+        phases = [
+            c
+            for c in all_contingents
+            if c.org_unit_id == org_unit_id and c.research_unit_id == research_unit_id
+        ]
+        pending = [c for c in phases if as_utc(c.start_date) > now]
+        running = next(
+            (c for c in phases if as_utc(c.start_date) <= now < as_utc(c.end_date)),
+            None,
+        )
+        changed: list[Contingent] = []
+        if running is not None and as_utc(running.end_date) > start:
+            running.end_date = start
+            changed.append(running)
+        if not pending and not changed:
+            return
+
+        changed.extend(
+            self._continue_affected(
+                all_contingents=all_contingents,
+                unit_parent_id=self.repository.unit_parent_id(
+                    org_unit_id=org_unit_id, research_unit_id=research_unit_id
+                ),
+                org_unit_id=org_unit_id,
+                research_unit_id=research_unit_id,
+                now=now,
+                start=start,
+                end=as_utc(nbs_contingent.end_date),
+            )
+        )
+        self.repository.save_all(changed, deleted=pending)
+
     @staticmethod
     def _continue_affected(
         all_contingents: list[Contingent],
@@ -169,6 +216,8 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
             for c in all_contingents
             if as_utc(c.start_date) <= now < as_utc(c.end_date)
             and as_utc(c.start_date) < start
+            # A phase ending here without a continuation was explicitly removed.
+            and as_utc(c.end_date) > start
             and not is_unit(c)
         ]
         # units that already got a phase starting later need nothing more

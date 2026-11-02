@@ -15,7 +15,7 @@ Run with `uv run python -m moira.cli.fixture`. Running it again is safe.
 """
 
 from argparse import Namespace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlmodel import Session, select
 
@@ -160,8 +160,10 @@ def load_fixtures(session: Session) -> None:
         )
 
     # contingents of NBS Siegen at Betreiberstandort Alpha (values in the base unit)
-    # the allocation runs from 2026-12-01 to 2031-11-30 (end date exclusive)
-    start = datetime(2026, 12, 1, tzinfo=UTC)
+    # Start yesterday so budgets are immediately available for manual testing.
+    start = datetime.now(UTC).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    ) - timedelta(days=1)
     end = datetime(2031, 12, 1, tzinfo=UTC)
     for short_code, value in [
         ("CPU", 50_000_000),  # 50 Millionen core hours

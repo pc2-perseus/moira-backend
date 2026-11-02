@@ -51,6 +51,10 @@ class ContingentUnitValidator(ValidationService[ContingentValidation]):
         self.research_unit_repository = research_unit_repository
 
     def validate(self, value: ContingentValidation) -> None:
+        if (value.org_unit_id is None) == (value.research_unit_id is None):
+            raise ValidationError(
+                "exactly one of org_unit_id and research_unit_id is needed"
+            )
         # the unit must belong to the NBS of the NBSContingent
         unit = _find_unit(
             value, self.org_unit_repository, self.research_unit_repository

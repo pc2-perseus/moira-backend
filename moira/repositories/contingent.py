@@ -52,11 +52,19 @@ class ContingentRepository(Repository[Contingent]):
         )
         return list(self.session.exec(statement).all())
 
-    def save_all(self, entities: Iterable[Contingent]) -> list[Contingent]:
-        """Save several contingents in a single transaction."""
+    def save_all(
+        self, entities: Iterable[Contingent], *, deleted: Iterable[Contingent] = ()
+    ) -> list[Contingent]:
+        """Save and delete contingents in a single transaction."""
         saved = list(entities)
-        self.session.add_all(saved)
-        self.session.commit()
+        try:
+            for entity in deleted:
+                self.session.delete(entity)
+            self.session.add_all(saved)
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
         for entity in saved:
             self.session.refresh(entity)
         return saved
