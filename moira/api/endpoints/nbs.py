@@ -1,12 +1,16 @@
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 
 from moira.container import Container
 from moira.repositories.nbs import NBSRepository
-from moira.schemas import NBSListResponse
-from moira.services import Security
+from moira.schemas import (
+    NBSAuthorisedProjectIdRequestModel,
+    NBSListResponse,
+    NBSResponse,
+)
+from moira.services import NBSAccessService, Security
 
 router = APIRouter(prefix="/nbs", tags=["NBS"])
 
@@ -28,3 +32,26 @@ def get(
         nbs = nbs_repository.find_by(codes=user.nbs_access)
 
     return NBSListResponse.model_validate({"nbs": nbs})
+
+
+@router.put("/{id}/authorised-project-id")
+@inject
+def set_authorised_project_id(
+    id: Annotated[int, Path(gt=0)],
+    body: NBSAuthorisedProjectIdRequestModel,
+    nbs_repository: Annotated[
+        NBSRepository, Depends(Provide[Container.nbs_repository])
+    ],
+    security: Annotated[Security, Depends(Provide[Container.security])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
+) -> NBSResponse:
+    # raises 404 for an unknown NBS and 403 without a grant for it
+    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=id)
+    stored = nbs_repository.find(id=nbs_access.nbs_id)
+    assert stored is not None
+
+    stored.authorised_project_id = body.authorised_project_id
+    saved = nbs_repository.save(entity=stored)
+    return NBSResponse.model_validate({"nbs": saved})

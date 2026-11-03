@@ -66,3 +66,35 @@ def test_invalid_code_is_rejected():
     }
     with pytest.raises(ValidationError):
         SeedData.model_validate(invalid)
+
+
+def test_seed_sets_and_updates_authorised_project_id(database_session: Session):
+    with_project = {
+        **DATA,
+        "nbs": [{**DATA["nbs"][1], "authorised_project_id": "000001"}],
+    }
+
+    stats = apply_seed_data(database_session, SeedData.model_validate(with_project))
+    assert stats["nbs created"] == 1
+    nbs = database_session.exec(select(NBS).where(NBS.id_for_cid == "02")).one()
+    assert nbs.authorised_project_id == "000001"
+
+    assert (
+        apply_seed_data(database_session, SeedData.model_validate(with_project)) == {}
+    )
+
+    changed = {**DATA, "nbs": [{**DATA["nbs"][1], "authorised_project_id": "000002"}]}
+    stats = apply_seed_data(database_session, SeedData.model_validate(changed))
+    assert stats["nbs updated"] == 1
+    assert nbs.authorised_project_id == "000002"
+
+    stats = apply_seed_data(database_session, SeedData.model_validate(DATA))
+    assert stats["nbs updated"] >= 1
+    assert nbs.authorised_project_id is None
+
+
+@pytest.mark.parametrize("value", ["", "abc", "00001", "0000001"])
+def test_invalid_authorised_project_id_is_rejected(value):
+    invalid = {**DATA, "nbs": [{**DATA["nbs"][0], "authorised_project_id": value}]}
+    with pytest.raises(ValidationError):
+        SeedData.model_validate(invalid)

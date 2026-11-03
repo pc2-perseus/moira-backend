@@ -9,9 +9,11 @@ Example file:
       - id_for_cid: "01"
         name: "Universität Siegen"
         short_code: "UNI-SI"
+        authorised_project_id: "000001"   # optional, 6-digit project part of a CID
         betreiberstandorte: ["01"]
 
-Existing entries (matched by id_for_cid) get their name and short_code updated.
+Existing entries (matched by id_for_cid) get their name, short_code and (for NBS)
+authorised_project_id updated; a missing authorised_project_id clears it.
 Missing links are added; nothing is ever deleted. Everything runs in one transaction.
 
 Run with `uv run python -m moira.cli.seed --file stammdaten.yaml [--dry-run]`.
@@ -28,6 +30,7 @@ from sqlmodel import Session, select
 
 from moira.cli import Command
 from moira.models import NBS, BetreiberStandort, NBSToBetreiberStandort
+from moira.schemas.project_id import ProjectId
 
 IdForCid = Annotated[str, Field(pattern=r"^\d{2}$")]
 Name = Annotated[str, Field(min_length=1, max_length=255)]
@@ -47,6 +50,7 @@ class BetreiberStandortEntry(_Entry):
 
 
 class NBSEntry(_Entry):
+    authorised_project_id: ProjectId | None = None
     betreiberstandorte: list[IdForCid] = []
 
 
@@ -117,12 +121,18 @@ def apply_seed_data(session: Session, data: SeedData) -> Counter[str]:
                 id_for_cid=entry.id_for_cid,
                 name=entry.name,
                 short_code=entry.short_code,
+                authorised_project_id=entry.authorised_project_id,
             )
             session.add(nbs)
             stats["nbs created"] += 1
-        elif (nbs.name, nbs.short_code) != (entry.name, entry.short_code):
+        elif (nbs.name, nbs.short_code, nbs.authorised_project_id) != (
+            entry.name,
+            entry.short_code,
+            entry.authorised_project_id,
+        ):
             nbs.name = entry.name
             nbs.short_code = entry.short_code
+            nbs.authorised_project_id = entry.authorised_project_id
             stats["nbs updated"] += 1
         session.flush()
         assert nbs.id is not None

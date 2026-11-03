@@ -188,6 +188,11 @@ GET /betreiberstandorte?nbs_id=1
 ```
 
 Responses use wrappers such as `{"org-units": [...]}`; the frontend builds the tree.
+
+NBS records are read-only except for the authorised project ID (the 6-digit project part
+of a CID, meant for PIs/PCs without a staff role). Set or change it with
+`PUT /nbs/{id}/authorised-project-id` and the body `{"authorised_project_id": "000001"}`;
+`null` clears it. The field is required in the body. The caller needs a grant for that NBS.
 The token's `nbs_access` grants control reads and writes. `/admin` routes were removed;
 clients use the routes above, and legacy provider-scoped JWTs must be regenerated.
 
@@ -227,6 +232,7 @@ nbs:
   - id_for_cid: "01"
     name: "Universität Siegen"
     short_code: "UNI-SI"
+    authorised_project_id: "000001"   # optional, project part of a CID (6 digits)
     betreiberstandorte: ["01"]   # references id_for_cid of the Betreiberstandorte
 ```
 
@@ -236,8 +242,9 @@ uv run python -m moira.cli.seed --file stammdaten.yaml --dry-run   # validate an
 uv run python -m moira.cli.seed --file stammdaten.yaml
 ```
 
-Entries are matched by `id_for_cid` (two digits); existing ones get `name` and
-`short_code` updated, missing links are added, nothing is deleted. The whole import
+Entries are matched by `id_for_cid` (two digits); existing ones get `name`,
+`short_code` and `authorised_project_id` updated (an omitted `authorised_project_id`
+clears it), missing links are added, nothing is deleted. The whole import
 runs in one transaction, so invalid files change nothing.
 
 ## Database migrations
