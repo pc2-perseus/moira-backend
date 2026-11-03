@@ -131,6 +131,10 @@ def update_nbs_contingent(
             betreiberstandort_id=betreiberstandort_id,
             nbs_id=nbs_contingent.nbs_id,
             resource_id=nbs_contingent.resource_id,
+            stored=stored,
+            value=nbs_contingent.value,
+            start_date=nbs_contingent.start_date,
+            end_date=nbs_contingent.end_date,
         )
     )
     stored.sqlmodel_update(nbs_contingent.model_dump())

@@ -59,10 +59,12 @@ from moira.services.settings.pydantic import PydanticSettingsService
 from moira.services.validation import ParentValidation
 from moira.services.validation.composite import CompositeValidationService
 from moira.services.validation.contingent import (
+    ContingentParentValidator,
     ContingentUnitValidator,
     ContingentValidation,
 )
 from moira.services.validation.nbs_contingent import (
+    NBSContingentDistributionValidator,
     NBSContingentNBSValidator,
     NBSContingentResourceValidator,
     NBSContingentValidation,
@@ -182,6 +184,9 @@ class Container(DeclarativeContainer):
                     NBSContingentNBSValidator, repository=betreiberstandort_repository
                 ),
                 Factory(NBSContingentResourceValidator, repository=resource_repository),
+                Factory(
+                    NBSContingentDistributionValidator, repository=contingent_repository
+                ),
             ),
         )
     )
@@ -192,6 +197,12 @@ class Container(DeclarativeContainer):
                 ContingentUnitValidator,
                 org_unit_repository=org_unit_repository,
                 research_unit_repository=research_unit_repository,
+            ),
+            Factory(
+                ContingentParentValidator,
+                org_unit_repository=org_unit_repository,
+                research_unit_repository=research_unit_repository,
+                contingent_repository=contingent_repository,
             ),
         ),
     )

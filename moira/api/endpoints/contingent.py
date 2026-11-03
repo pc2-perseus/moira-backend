@@ -23,6 +23,7 @@ from moira.services import (
     Security,
     ValidationService,
 )
+from moira.services.contingent.time import as_utc
 from moira.services.validation.contingent import ContingentValidation
 
 router = APIRouter(prefix="/contingent", tags=["Contingent"])
@@ -149,6 +150,8 @@ def create_contingent(
     validation_service.validate(
         value=ContingentValidation(
             nbs_id=nbs_access.nbs_id,
+            nbs_contingent_id=nbs_contingent.id,
+            now=as_utc(clock()),
             org_unit_id=contingent.org_unit_id,
             research_unit_id=contingent.research_unit_id,
         )

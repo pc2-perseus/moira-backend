@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from moira.models import NBSContingent, Resource
+from moira.models import Contingent, NBSContingent, OrgUnit, Resource
 from moira.models.resource import ResourceType
 from tests.api.endpoints.test_resource import betreiberstandort_headers
 from tests.services.jwt.helper import multi_nbs_headers
@@ -227,3 +227,78 @@ def test_non_positive_path_id_is_rejected(client, data, method, path):
         json={},
     )
     assert response.status_code == 422
+
+
+def distribute(database_session, data, nbs_contingent_id):
+    org = OrgUnit(name="A", short_code="A", nbs_id=data["nbs_01"])
+    database_session.add(org)
+    database_session.commit()
+    database_session.add(
+        Contingent(
+            nbs_contingent_id=nbs_contingent_id,
+            org_unit_id=org.id,
+            start_date=datetime(2027, 3, 1, tzinfo=UTC),
+            end_date=datetime(2027, 6, 1, tzinfo=UTC),
+            relative_share=1,
+        )
+    )
+    database_session.commit()
+
+
+def test_distributed_nbs_contingent_may_only_be_extended(
+    client, data, resources, contingents, database_session
+):
+    headers = betreiberstandort_headers("01")
+    stored = client.get(f"/nbs-contingent/{contingents['n1b1']}", headers=headers)
+    current = stored.json()["nbs_contingent"]
+    base = body(
+        data,
+        resources,
+        value=current["value"],
+        start_date=current["start_date"],
+        end_date=current["end_date"],
+    )
+
+    def put(**overrides):
+        return client.put(
+            f"/nbs-contingent/{contingents['n1b1']}",
+            json={**base, **overrides},
+            headers=headers,
+        )
+
+    # without any distribution everything can be changed
+    assert put(value=base["value"] + 1).status_code == 200
+    base["value"] += 1
+
+    distribute(database_session, data, contingents["n1b1"])
+    second = Resource(
+        betreiberstandort_id=data["bs_01"],
+        name="GPU",
+        short_code="gpu",
+        unit="h",
+        unit_factor=1,
+        type=ResourceType.CUMULATIVE,
+    )
+    database_session.add(second)
+    database_session.commit()
+
+    for rejected in (
+        {"value": base["value"] + 1},
+        {"nbs_id": data["nbs_02"]},
+        {"resource_id": second.id},
+        {"start_date": "2027-04-01T00:00:00Z"},
+        {"end_date": "2027-05-01T00:00:00Z"},
+    ):
+        response = put(**rejected)
+        assert response.status_code == 422, rejected
+        assert isinstance(response.json()["detail"], str)
+
+    assert (
+        "End date must not be before"
+        in put(end_date="2027-05-01T00:00:00Z").json()["detail"]
+    )
+    assert "already distributed" in put(value=base["value"] + 1).json()["detail"]
+
+    # extending is fine
+    response = put(start_date="2020-01-01T00:00:00Z", end_date="2099-01-01T00:00:00Z")
+    assert response.status_code == 200

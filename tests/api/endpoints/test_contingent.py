@@ -200,15 +200,22 @@ def test_absolute_values_follow_the_share_tree(client, data, setup):
     } == {setup["research_r"]: 375, setup["research_s"]: 125}
 
 
-def test_unit_below_org_unit_without_share_gets_nothing(client, data, setup):
-    created = create(
+def test_unit_below_org_unit_without_share_is_rejected(client, data, setup):
+    response = create(
         client,
         data,
         setup,
         org_unit_id=None,
         research_unit_id=setup["research_r"],
     )
-    assert created.json()["contingent"]["absolute_value"] == 0
+    assert response.status_code == 422
+    assert "parent org unit 'A' has no contingent" in response.json()["detail"]
+
+
+def test_unknown_unit_is_reported_as_not_found(client, data, setup):
+    response = create(client, data, setup, org_unit_id=99999)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Org unit 99999 not found"
 
 
 def test_absolute_value_is_rounded_down(client, data, setup):
