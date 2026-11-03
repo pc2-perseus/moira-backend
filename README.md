@@ -217,6 +217,29 @@ dbmate up
 uv run python -m moira.cli.fixture
 ```
 
+Import base data (Betreiberstandorte, NBS and which NBS may use which Betreiberstandort)
+from a YAML file kept outside the repository:
+
+```yaml
+betreiberstandorte:
+  - {id_for_cid: "01", name: "Standort Alpha", short_code: "ALPHA"}
+nbs:
+  - id_for_cid: "01"
+    name: "Universität Siegen"
+    short_code: "UNI-SI"
+    betreiberstandorte: ["01"]   # references id_for_cid of the Betreiberstandorte
+```
+
+```sh
+dbmate up
+uv run python -m moira.cli.seed --file stammdaten.yaml --dry-run   # validate and report only
+uv run python -m moira.cli.seed --file stammdaten.yaml
+```
+
+Entries are matched by `id_for_cid` (two digits); existing ones get `name` and
+`short_code` updated, missing links are added, nothing is deleted. The whole import
+runs in one transaction, so invalid files change nothing.
+
 ## Database migrations
 
 SQL migrations live in `db/migrations/` and use dbmate's up/down sections:

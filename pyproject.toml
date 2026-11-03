@@ -13,6 +13,7 @@ dependencies = [
     "python-keycloak==7.1.1",
     "itsdangerous==2.2.0",
     "dependency-injector==4.49.1",
+    "pyyaml==6.0.3",
 ]
 
 [dependency-groups]
