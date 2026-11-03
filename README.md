@@ -188,6 +188,11 @@ GET /betreiberstandorte?nbs_id=1
 ```
 
 Responses use wrappers such as `{"org-units": [...]}`; the frontend builds the tree.
+
+NBS records are read-only except for the authorised project ID (the 6-digit project part
+of a CID, meant for PIs/PCs without a staff role). Set or change it with
+`PUT /nbs/{id}/authorised-project-id` and the body `{"authorised_project_id": "000001"}`;
+`null` clears it. The field is required in the body. The caller needs a grant for that NBS.
 The token's `nbs_access` grants control reads and writes. `/admin` routes were removed;
 clients use the routes above, and legacy provider-scoped JWTs must be regenerated.
 

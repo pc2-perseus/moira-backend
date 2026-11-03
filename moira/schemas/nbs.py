@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict
 
+from moira.schemas.project_id import ProjectId
+
 
 class NBSRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -13,3 +15,14 @@ class NBSRead(BaseModel):
 
 class NBSListResponse(BaseModel):
     nbs: list[NBSRead]
+
+
+class NBSResponse(BaseModel):
+    nbs: NBSRead
+
+
+class NBSAuthorisedProjectIdRequestModel(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    # required, null clears the value
+    authorised_project_id: ProjectId | None

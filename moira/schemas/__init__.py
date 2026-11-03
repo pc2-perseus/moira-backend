@@ -4,8 +4,12 @@ from .contingent import ContingentRead as ContingentRead
 from .contingent import ContingentRequestModel as ContingentRequestModel
 from .contingent import ContingentResponse as ContingentResponse
 from .contingent import ContingentsResponse as ContingentsResponse
+from .nbs import (
+    NBSAuthorisedProjectIdRequestModel as NBSAuthorisedProjectIdRequestModel,
+)
 from .nbs import NBSListResponse as NBSListResponse
 from .nbs import NBSRead as NBSRead
+from .nbs import NBSResponse as NBSResponse
 from .nbs_contingent import NBSContingentRead as NBSContingentRead
 from .nbs_contingent import NBSContingentRequestModel as NBSContingentRequestModel
 from .nbs_contingent import NBSContingentResponse as NBSContingentResponse
