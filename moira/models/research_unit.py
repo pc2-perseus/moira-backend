@@ -24,4 +24,7 @@ class ResearchUnit(SQLModel, table=True):
         back_populates="research_unit",
         sa_relationship_kwargs={"cascade": "all, delete"},
     )
-    contingents: list[Contingent] = Relationship(back_populates="research_unit")
+    contingents: list[Contingent] = Relationship(
+        back_populates="research_unit",
+        sa_relationship_kwargs={"cascade": "all, delete"},
+    )
