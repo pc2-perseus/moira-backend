@@ -8,6 +8,7 @@ class NBSRead(BaseModel):
     name: str
     short_code: str
     id_for_cid: str
+    authorised_project_id: str | None
 
 
 class NBSListResponse(BaseModel):
