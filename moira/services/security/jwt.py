@@ -44,5 +44,6 @@ class JwtSecurity(Security):
             name=payload.name,
             email=payload.email,
             nbs_access=payload.nbs_access,
+            authorised_project_ids=payload.authorised_project_ids,
             betreiberstandort=payload.betreiberstandort,
         )

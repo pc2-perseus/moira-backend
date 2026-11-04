@@ -172,3 +172,67 @@ def test_get_staff_entitlements_without_staff_role(entitlement_service):
 
 def test_get_staff_entitlements_empty(entitlement_service):
     assert entitlement_service.get_staff_entitlements([]) == []
+
+
+def _role(rid: str, rname: str, cid: str) -> str:
+    return (
+        "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole"
+        f":rid={rid}:rname={rname}:cid={cid}:cname=Test"
+    )
+
+
+PI = _role("10000041-7", "hpc_project_pi", "01-01-123123")
+PC = _role("10000042-5", "hpc_project_pc", "02-02-456456")
+
+
+def test_has_allowed_entitlements_for_pi_and_pc(entitlement_service):
+    for entitlement in (PI, PC):
+        assert entitlement_service.has_allowed_entitlements(
+            entitlement_service.parse_entitlements([entitlement])
+        )
+
+
+def test_get_project_entitlements_only_pi_and_pc(entitlement_service):
+    entitlements = entitlement_service.get_project_entitlements(
+        entitlement_service.parse_entitlements([STAFF, MEMBER, PI, PC])
+    )
+
+    assert [entitlement.rid for entitlement in entitlements] == [
+        "10000041-7",
+        "10000042-5",
+    ]
+
+
+def test_get_nbs_access_combines_staff_and_project_roles(entitlement_service):
+    # STAFF: NBS 02 at provider 01; PI: NBS 01 at provider 01; PC: NBS 02 at provider 02
+    entitlements = entitlement_service.parse_entitlements([STAFF, PI, PC, MEMBER])
+
+    assert entitlement_service.get_nbs_access(entitlements) == {
+        "01": ["01"],
+        "02": ["01", "02"],
+    }
+
+
+def test_get_authorised_project_ids_collects_all_projects(entitlement_service):
+    second = PI.replace("123123", "000042")
+    duplicate = PC.replace("02-02", "01-01").replace("456456", "123123")
+
+    result = entitlement_service.get_authorised_project_ids(
+        entitlement_service.parse_entitlements([PI, second, duplicate, PC, MEMBER])
+    )
+
+    assert result == {"01": ["000042", "123123"], "02": ["456456"]}
+
+
+def test_get_authorised_project_ids_staff_wins_for_same_nbs(entitlement_service):
+    staff_nbs_01 = STAFF.replace("01-02-000003", "05-01-000000")
+
+    result = entitlement_service.get_authorised_project_ids(
+        entitlement_service.parse_entitlements([staff_nbs_01, PI, PC])
+    )
+
+    assert result == {"02": ["456456"]}
+
+
+def test_get_authorised_project_ids_empty(entitlement_service):
+    assert entitlement_service.get_authorised_project_ids([]) == {}
