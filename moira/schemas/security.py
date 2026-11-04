@@ -44,6 +44,37 @@ class User(BaseModel):
 class NBSAccess(BaseModel):
     nbs_id: int
     betreiberstandort_codes: list[str]
+    # project IDs the user is restricted to, None for full access to the NBS
+    authorised_project_ids: list[str] | None = None
+
+
+class UnitAccess(BaseModel):
+    """The OrgUnits and ResearchUnits of one NBS a user may see and change."""
+
+    nbs_id: int
+    # IDs of the accessible OrgUnits (subtrees), None for all units of the NBS
+    org_unit_ids: frozenset[int] | None = None
+
+    @property
+    def is_full(self) -> bool:
+        return self.org_unit_ids is None
+
+    def allows_org_unit(self, org_unit_id: int | None) -> bool:
+        """Root level (None) is only accessible with full access."""
+        if self.org_unit_ids is None:
+            return True
+        return org_unit_id is not None and org_unit_id in self.org_unit_ids
+
+    def allows_research_unit(self, parent_id: int | None) -> bool:
+        """A ResearchUnit is accessible through its parent OrgUnit."""
+        return self.allows_org_unit(parent_id)
+
+    def allows_contingent(
+        self, org_unit_id: int | None, research_unit_parent_id: int | None
+    ) -> bool:
+        if org_unit_id is not None:
+            return self.allows_org_unit(org_unit_id)
+        return self.allows_research_unit(research_unit_parent_id)
 
 
 class UserResponse(BaseModel):

@@ -37,6 +37,7 @@ from moira.services import (
     Security,
     SettingsService,
     TransactionService,
+    UnitAccessService,
     ValidationService,
 )
 from moira.services.contingent.repository import (
@@ -56,6 +57,7 @@ from moira.services.request.starlette import StarletteRequestService
 from moira.services.resource_access.repository import RepositoryResourceAccessService
 from moira.services.security.jwt import JwtSecurity
 from moira.services.settings.pydantic import PydanticSettingsService
+from moira.services.unit_access.repository import RepositoryUnitAccessService
 from moira.services.validation import ParentValidation
 from moira.services.validation.composite import CompositeValidationService
 from moira.services.validation.contingent import (
@@ -156,6 +158,12 @@ class Container(DeclarativeContainer):
     nbs_access_service: Provider[NBSAccessService] = Factory(
         RepositoryNBSAccessService,
         repository=nbs_repository,
+    )
+    unit_access_service: Provider[UnitAccessService] = Factory(
+        RepositoryUnitAccessService,
+        nbs_access_service=nbs_access_service,
+        nbs_repository=nbs_repository,
+        org_unit_repository=org_unit_repository,
     )
     org_unit_validator: Provider[ValidationService[ParentValidation]] = Factory(
         CompositeValidationService,

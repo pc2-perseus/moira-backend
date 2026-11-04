@@ -4,6 +4,7 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Path
 
 from moira.container import Container
+from moira.core.exceptions import ForbiddenError
 from moira.repositories.nbs import NBSRepository
 from moira.schemas import (
     NBSAuthorisedProjectIdRequestModel,
@@ -49,6 +50,9 @@ def set_authorised_project_id(
 ) -> NBSResponse:
     # raises 404 for an unknown NBS and 403 without a grant for it
     nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=id)
+    # PIs and PCs are restricted to their project subtrees
+    if nbs_access.authorised_project_ids is not None:
+        raise ForbiddenError("Restricted users may not change the NBS")
     stored = nbs_repository.find(id=nbs_access.nbs_id)
     assert stored is not None
 

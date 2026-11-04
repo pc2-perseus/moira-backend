@@ -22,4 +22,5 @@ class RepositoryNBSAccessService(NBSAccessService):
         return NBSAccess(
             nbs_id=nbs.id,
             betreiberstandort_codes=user.nbs_access[nbs.id_for_cid],
+            authorised_project_ids=user.authorised_project_ids.get(nbs.id_for_cid),
         )

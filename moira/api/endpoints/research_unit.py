@@ -4,18 +4,24 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from moira.container import Container
-from moira.core.exceptions import NotFoundError
+from moira.core.exceptions import NotFoundError, ValidationError
 from moira.models import ResearchUnit
 from moira.repositories.research_unit import ResearchUnitRepository
 from moira.schemas import (
     ResearchUnitRequestModel,
     ResearchUnitResponse,
     ResearchUnitsResponse,
+    UnitAccess,
 )
-from moira.services import NBSAccessService, Security, ValidationService
+from moira.services import Security, UnitAccessService, ValidationService
 from moira.services.validation import ParentValidation
 
 router = APIRouter(prefix="/research-unit", tags=["Research Unit"])
+
+
+def _check_parent_allowed(access: UnitAccess, parent_id: int | None) -> None:
+    if not access.allows_research_unit(parent_id):
+        raise ValidationError("Parent org unit not found")
 
 
 @router.get("")
@@ -25,15 +31,19 @@ def get_research_units_for_nbs_of_user(
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    unit_access_service: Annotated[
+        UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitsResponse:
-    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
 
     return ResearchUnitsResponse.model_validate(
-        {"research_units": research_unit_repository.find_by(nbs_id=nbs_access.nbs_id)}
+        {
+            "research_units": research_unit_repository.find_by(
+                nbs_id=access.nbs_id, parent_ids=access.org_unit_ids
+            )
+        }
     )
 
 
@@ -49,20 +59,19 @@ def create_research_unit(
         Depends(Provide[Container.org_unit_validator]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    unit_access_service: Annotated[
+        UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    _check_parent_allowed(access, research_unit.parent_id)
     validation_service.validate(
-        value=ParentValidation(
-            parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
-        )
+        value=ParentValidation(parent_id=research_unit.parent_id, nbs_id=access.nbs_id)
     )
     saved = research_unit_repository.save(
         entity=ResearchUnit.model_validate(
-            research_unit, update={"nbs_id": nbs_access.nbs_id}
+            research_unit, update={"nbs_id": access.nbs_id}
         )
     )
 
@@ -77,15 +86,19 @@ def delete_research_unit(
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    unit_access_service: Annotated[
+        UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> Response:
-    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
     stored = research_unit_repository.find(id=id)
 
-    if stored is None or stored.nbs_id != nbs_access.nbs_id:
+    if (
+        stored is None
+        or stored.nbs_id != access.nbs_id
+        or not access.allows_research_unit(stored.parent_id)
+    ):
         raise NotFoundError("Research unit not found")
 
     research_unit_repository.delete(entity=stored)
@@ -106,19 +119,23 @@ def update_research_unit(
         Depends(Provide[Container.org_unit_validator]),
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    unit_access_service: Annotated[
+        UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
     stored = research_unit_repository.find(id=id)
-    if stored is None or stored.nbs_id != nbs_access.nbs_id:
+    if (
+        stored is None
+        or stored.nbs_id != access.nbs_id
+        or not access.allows_research_unit(stored.parent_id)
+    ):
         raise HTTPException(status_code=404, detail="Research unit not found")
+    if research_unit.parent_id != stored.parent_id:
+        _check_parent_allowed(access, research_unit.parent_id)
     validation_service.validate(
-        value=ParentValidation(
-            parent_id=research_unit.parent_id, nbs_id=nbs_access.nbs_id
-        )
+        value=ParentValidation(parent_id=research_unit.parent_id, nbs_id=access.nbs_id)
     )
     stored.sqlmodel_update(research_unit.model_dump())
     saved = research_unit_repository.save(entity=stored)

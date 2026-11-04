@@ -1,4 +1,6 @@
-from sqlmodel import Session, select
+from collections.abc import Collection
+
+from sqlmodel import Session, col, select
 
 from moira.models import ResearchUnit
 from moira.repositories import Repository
@@ -13,10 +15,13 @@ class ResearchUnitRepository(Repository[ResearchUnit]):
         *,
         nbs_id: int | None = None,
         parent_id: int | None = None,
+        parent_ids: Collection[int] | None = None,
     ) -> list[ResearchUnit]:
         statement = select(ResearchUnit)
         if nbs_id is not None:
             statement = statement.where(ResearchUnit.nbs_id == nbs_id)
         if parent_id is not None:
             statement = statement.where(ResearchUnit.parent_id == parent_id)
+        if parent_ids is not None:
+            statement = statement.where(col(ResearchUnit.parent_id).in_(parent_ids))
         return list(self.session.exec(statement).all())

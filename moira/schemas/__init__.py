@@ -29,5 +29,6 @@ from .resource import ResourcesResponse as ResourcesResponse
 from .security import Entitlement as Entitlement
 from .security import NBSAccess as NBSAccess
 from .security import Token as Token
+from .security import UnitAccess as UnitAccess
 from .security import User as User
 from .security import UserResponse as UserResponse
