@@ -23,6 +23,7 @@ class StaticSettingsService(SettingsService):
             "KEYCLOAK_CLIENT_SECRET": "moira-dev-secret",
             "FRONTEND_URL": "http://localhost:5173/",
             "DATABASE_URL": "sqlite:var/database.db",
+            "AUDIT_LOG_PATH": "var/audit.log",
         } | dict(values or {})
 
     def get(self, env: str) -> str | int:

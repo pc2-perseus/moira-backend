@@ -3,6 +3,9 @@ from datetime import datetime
 
 from dependency_injector.containers import DeclarativeContainer, WiringConfiguration
 from dependency_injector.providers import (
+    Callable as ProviderCallable,
+)
+from dependency_injector.providers import (
     ContextLocalResource,
     ContextLocalSingleton,
     Factory,
@@ -25,6 +28,7 @@ from moira.repositories.org_unit import OrgUnitRepository
 from moira.repositories.research_unit import ResearchUnitRepository
 from moira.repositories.resource import ResourceRepository
 from moira.services import (
+    AuditLog,
     ContingentPhaseService,
     ContingentValueService,
     EntitlementService,
@@ -40,6 +44,8 @@ from moira.services import (
     UnitAccessService,
     ValidationService,
 )
+from moira.services.audit.file import file_audit_log_lifecycle
+from moira.services.audit.recorder import AuditTrail, actor_name
 from moira.services.contingent.repository import (
     RepositoryContingentPhaseService,
     RepositoryContingentValueService,
@@ -98,8 +104,31 @@ class Container(DeclarativeContainer):
     )
     request: Provider[Request] = request_service.provided.get.call()
     session_factory: Provider[Session] = Factory(Session, bind=database.provided.engine)
+
+    # Auth services
+    jwt_service: Provider[JWTService] = Singleton(
+        PyJWTService,
+        settings=settings_service,
+    )
+    security: ContextLocalSingleton[Security] = ContextLocalSingleton(
+        JwtSecurity, jwt_service=jwt_service, request=request
+    )
+
+    clock: Provider[Callable[[], datetime]] = Object(utc_now)
+    audit_log: Provider[AuditLog] = Resource(
+        file_audit_log_lifecycle,
+        path=settings_service.provided.get.call(env="AUDIT_LOG_PATH"),
+    )
+    audit_trail: Provider[AuditTrail] = Factory(
+        AuditTrail,
+        log=audit_log,
+        actor=ProviderCallable(actor_name, get_user=security.provided.get_user),
+        clock=clock,
+    )
     session = ContextLocalResource(
-        request_session, session_factory=session_factory.provider
+        request_session,
+        session_factory=session_factory.provider,
+        audit_trail=audit_trail.provider,
     )
 
     # Repositories
@@ -126,14 +155,6 @@ class Container(DeclarativeContainer):
         ContingentRepository, session=session
     )
 
-    # Auth services
-    jwt_service: Provider[JWTService] = Singleton(
-        PyJWTService,
-        settings=settings_service,
-    )
-    security: ContextLocalSingleton[Security] = ContextLocalSingleton(
-        JwtSecurity, jwt_service=jwt_service, request=request
-    )
     transaction_service: Provider[TransactionService] = Singleton(
         OIDCTransactionService, settings=settings_service
     )
@@ -154,7 +175,6 @@ class Container(DeclarativeContainer):
     )
 
     # Business services
-    clock: Provider[Callable[[], datetime]] = Object(utc_now)
     nbs_access_service: Provider[NBSAccessService] = Factory(
         RepositoryNBSAccessService,
         repository=nbs_repository,
