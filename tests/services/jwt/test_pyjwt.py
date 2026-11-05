@@ -27,6 +27,8 @@ def test_create_and_decode_jwt():
     assert payload.name == "Stella Siegen"
     assert payload.email == "staff-siegen@example.com"
     assert payload.nbs_access == {"01": ["01", "02"]}
+    # tokens without restriction claim have full access
+    assert payload.authorised_project_ids == {}
     assert payload.iat == now
     assert payload.exp == now + _lifetime()
     assert payload.auth_time == int(now.timestamp())
@@ -171,3 +173,17 @@ def test_renew_jwt_not_when_token_runs_until_session_end():
     assert payload.exp == session_end
 
     assert renew_jwt(payload, now=now) is None
+
+
+def test_authorised_project_ids_survive_encoding():
+    from tests.services.jwt.helper import create_jwt
+
+    token = create_jwt(
+        sub="pi",
+        name="Pia Siegen",
+        email="pi@example.com",
+        nbs_access={"01": ["01"]},
+        authorised_project_ids={"01": ["123123", "456456"]},
+    )
+
+    assert decode_jwt(token).authorised_project_ids == {"01": ["123123", "456456"]}

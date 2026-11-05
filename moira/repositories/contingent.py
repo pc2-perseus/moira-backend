@@ -1,7 +1,7 @@
 from collections.abc import Collection, Iterable
 from datetime import datetime
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, or_, select
 
 from moira.models import Contingent, NBSContingent, OrgUnit, ResearchUnit
 from moira.repositories import Repository
@@ -19,6 +19,7 @@ class ContingentRepository(Repository[Contingent]):
         nbs_contingent_id: int | None = None,
         org_unit_id: int | None = None,
         research_unit_id: int | None = None,
+        within_org_unit_ids: Collection[int] | None = None,
     ) -> list[Contingent]:
         statement = (
             select(Contingent)
@@ -40,6 +41,19 @@ class ContingentRepository(Repository[Contingent]):
             statement = statement.where(Contingent.org_unit_id == org_unit_id)
         if research_unit_id is not None:
             statement = statement.where(Contingent.research_unit_id == research_unit_id)
+
+        if within_org_unit_ids is not None:
+            # OrgUnits of the subtrees and ResearchUnits directly below them
+            statement = statement.where(
+                or_(
+                    col(Contingent.org_unit_id).in_(within_org_unit_ids),
+                    col(Contingent.research_unit_id).in_(
+                        select(ResearchUnit.id).where(
+                            col(ResearchUnit.parent_id).in_(within_org_unit_ids)
+                        )
+                    ),
+                )
+            )
 
         return list(self.session.exec(statement).all())
 

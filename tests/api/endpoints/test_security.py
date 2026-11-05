@@ -7,6 +7,7 @@ from tests.services.jwt.helper import (
     _now,
     _renewed_cookie,
     _session_max,
+    create_jwt,
     decode_jwt,
 )
 
@@ -20,6 +21,7 @@ def test_me_returns_user(client):
             "name": "Stella Siegen",
             "email": "staff-siegen@example.com",
             "nbs_access": {"01": ["01", "02"]},
+            "authorised_project_ids": {},
             "betreiberstandort": None,
         }
     }
@@ -78,3 +80,18 @@ def test_me_rejects_missing_cookie(client):
 
 def test_me_rejects_invalid_token(client):
     assert _get_me(client, "not-a-token").status_code == 401
+
+
+def test_me_returns_authorised_project_ids(client):
+    token = create_jwt(
+        sub="pi",
+        name="Pia Siegen",
+        email="pi@example.com",
+        nbs_access={"01": ["01"]},
+        authorised_project_ids={"01": ["123123"]},
+    )
+
+    response = _get_me(client, token)
+
+    assert response.status_code == 200
+    assert response.json()["user"]["authorised_project_ids"] == {"01": ["123123"]}

@@ -20,7 +20,10 @@ from moira.services import (
 )
 from moira.services.oidc import OIDC_TRANSACTION_MAX_AGE
 
-ALLOWED_RID = "10000043-3"
+STAFF_RID = "10000043-3"
+PROJECT_PI_RID = "10000041-7"
+PROJECT_PC_RID = "10000042-5"
+PROJECT_MANAGER_RIDS = frozenset({PROJECT_PI_RID, PROJECT_PC_RID})
 
 # Group names match the Entitlement fields; CID parts retain leading zeroes.
 ENTITLEMENT_PATTERN = re.compile(
@@ -88,7 +91,6 @@ class KeycloakOIDCLoginService(LoginService):
             entitlements=entitlements
         ):
             raise ForbiddenError("Not allowed")
-        staff = self.entitlements.get_staff_entitlements(entitlements=entitlements)
         now = datetime.now(UTC)
         renew_until = now + timedelta(
             seconds=self.settings.get(env="SESSION_MAX_SECONDS")
@@ -98,12 +100,10 @@ class KeycloakOIDCLoginService(LoginService):
                 sub=claims["sub"],
                 name=f"{claims['given_name']} {claims['family_name']}",
                 email=claims["email"],
-                nbs_access={
-                    nbs: sorted(
-                        {ent.betreiberstandort for ent in staff if ent.nbs == nbs}
-                    )
-                    for nbs in sorted({ent.nbs for ent in staff})
-                },
+                nbs_access=self.entitlements.get_nbs_access(entitlements=entitlements),
+                authorised_project_ids=self.entitlements.get_authorised_project_ids(
+                    entitlements=entitlements
+                ),
                 iat=now,
                 exp=now
                 + timedelta(seconds=self.settings.get(env="JWT_LIFETIME_SECONDS")),
@@ -161,13 +161,46 @@ class HPCNRWEntitlementService(EntitlementService):
         return parsed_entitlements
 
     def has_allowed_entitlements(self, entitlements: list[Entitlement]) -> bool:
-        return any(entitlement.rid == ALLOWED_RID for entitlement in entitlements)
+        return any(
+            entitlement.rid == STAFF_RID or entitlement.rid in PROJECT_MANAGER_RIDS
+            for entitlement in entitlements
+        )
 
     def get_staff_entitlements(
         self, entitlements: list[Entitlement]
     ) -> list[Entitlement]:
         return [
+            entitlement for entitlement in entitlements if entitlement.rid == STAFF_RID
+        ]
+
+    def get_project_entitlements(
+        self, entitlements: list[Entitlement]
+    ) -> list[Entitlement]:
+        return [
             entitlement
             for entitlement in entitlements
-            if entitlement.rid == ALLOWED_RID
+            if entitlement.rid in PROJECT_MANAGER_RIDS
         ]
+
+    def get_nbs_access(self, entitlements: list[Entitlement]) -> dict[str, list[str]]:
+        granting = [
+            *self.get_staff_entitlements(entitlements=entitlements),
+            *self.get_project_entitlements(entitlements=entitlements),
+        ]
+        return {
+            nbs: sorted({ent.betreiberstandort for ent in granting if ent.nbs == nbs})
+            for nbs in sorted({ent.nbs for ent in granting})
+        }
+
+    def get_authorised_project_ids(
+        self, entitlements: list[Entitlement]
+    ) -> dict[str, list[str]]:
+        # staff has full access to an NBS, which wins over any project restriction
+        staff_nbs = {
+            ent.nbs for ent in self.get_staff_entitlements(entitlements=entitlements)
+        }
+        projects = self.get_project_entitlements(entitlements=entitlements)
+        return {
+            nbs: sorted({ent.project for ent in projects if ent.nbs == nbs})
+            for nbs in sorted({ent.nbs for ent in projects} - staff_nbs)
+        }

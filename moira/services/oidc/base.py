@@ -58,3 +58,19 @@ class EntitlementService(ABC):
         self, entitlements: list[Entitlement]
     ) -> list[Entitlement]:
         pass
+
+    @abstractmethod
+    def get_project_entitlements(
+        self, entitlements: list[Entitlement]
+    ) -> list[Entitlement]:
+        """Entitlements of project PIs and PCs."""
+
+    @abstractmethod
+    def get_nbs_access(self, entitlements: list[Entitlement]) -> dict[str, list[str]]:
+        """NBS code -> Betreiberstandort codes, for staff, PI and PC entitlements."""
+
+    @abstractmethod
+    def get_authorised_project_ids(
+        self, entitlements: list[Entitlement]
+    ) -> dict[str, list[str]]:
+        """NBS code -> project IDs of PI/PC entitlements, without NBSs with staff access."""

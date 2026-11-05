@@ -96,8 +96,16 @@ All mock users have the password `moira-password`.
 | `staff-siegen`    | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement                    |
 | `staff-muenster`  | `hpc_support_staff` for CID `01-02-000000`                                                                       |
 | `staff-multi`     | `hpc_support_staff` for CIDs `02-01-000000` and `01-02-000000`: NBS 01 with provider 02, NBS 02 with provider 01 |
-| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role                                  |
+| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorised_project_id` `000001` |
+| `pc-siegen`       | `hpc_project_pc` and `hpc_project_member` for CID `01-01-000002`, no staff role: restricted to project `000002`  |
+| `pi-multi`        | PI for `01-01-000001` and `01-02-000002`, PC for `01-01-000003`, member only for `01-01-000004` (grants nothing): NBS 01 projects `000001` and `000003`, NBS 02 project `000002` |
 | `no-entitlements` | none (the claim is absent from the token)                                                                        |
+
+Users with `hpc_support_staff` (`10000043-3`) have full access to their NBS. Users with
+`hpc_project_pi` (`10000041-7`) or `hpc_project_pc` (`10000042-5`) can log in as well, but
+only see the OrgUnits (and their descendants) whose `authorised_project_id` equals the
+project part of one of their PI/PC CIDs. These project IDs are stored per NBS in the JWT
+claim `authorised_project_ids`; an NBS with a staff entitlement is never restricted.
 
 Entitlements follow the HPC.nrw context role format:
 

@@ -10,4 +10,5 @@ from .request import RequestService as RequestService
 from .resource_access import ResourceAccessService as ResourceAccessService
 from .security import Security as Security
 from .settings import SettingsService as SettingsService
+from .unit_access import UnitAccessService as UnitAccessService
 from .validation import ValidationService as ValidationService
