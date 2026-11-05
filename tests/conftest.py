@@ -66,6 +66,8 @@ def database(settings, dbmate):
     return Database(url=url)
 
 
+# The container is shared by all tests: shut down every new Resource provider in the
+# teardown below, or it keeps the state of an earlier test.
 @pytest.fixture
 def container(settings, database):
     try:
