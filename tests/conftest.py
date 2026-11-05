@@ -54,6 +54,7 @@ def settings(tmp_path) -> SettingsService:
     return StaticSettingsService(
         values={
             "DATABASE_URL": f"sqlite:{quote(str(tmp_path / 'database.db'), safe='/')}",
+            "AUDIT_LOG_PATH": str(tmp_path / "audit.log"),
         }
     )
 
@@ -76,6 +77,7 @@ def container(settings, database):
             yield application_container
     finally:
         application_container.session.shutdown()
+        application_container.audit_log.shutdown()
         application_container.security.reset()
         application_container.request_service.reset()
         application_container.unwire()
@@ -143,3 +145,14 @@ def data(database_session: Session) -> dict[str, int]:
     database_session.commit()
 
     return ids
+
+
+@pytest.fixture
+def audit_lines(settings):
+    """The lines of the audit log written so far."""
+    path = Path(settings.get(env="AUDIT_LOG_PATH"))
+
+    def read() -> list[str]:
+        return path.read_text().splitlines() if path.exists() else []
+
+    return read

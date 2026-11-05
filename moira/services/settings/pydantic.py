@@ -22,6 +22,7 @@ class _Settings(BaseSettings):
     keycloak_client_secret: str = "moira-dev-secret"
     frontend_url: str = "http://localhost:5173/"
     database_url: str = "sqlite:var/database.db"
+    audit_log_path: str = "var/audit.log"
 
     @field_validator("jwt_secret_key")
     @classmethod

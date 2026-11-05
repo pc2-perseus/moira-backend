@@ -1,3 +1,4 @@
+from .audit import AuditLog as AuditLog
 from .contingent import ContingentPhaseService as ContingentPhaseService
 from .contingent import ContingentValueService as ContingentValueService
 from .jwt import JWTService as JWTService

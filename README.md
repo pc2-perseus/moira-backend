@@ -255,6 +255,29 @@ Entries are matched by `id_for_cid` (two digits); existing ones get `name`,
 clears it), missing links are added, nothing is deleted. The whole import
 runs in one transaction, so invalid files change nothing.
 
+## Audit log
+
+Every change to OrgUnits, ResearchUnits, NBSContingents and Contingents made through the
+API is written to a dedicated audit log file (`AUDIT_LOG_PATH`, default `var/audit.log`).
+The file contains nothing but audit entries. Changes by the CLI commands are not logged.
+
+One line per entry, written only after the change was committed:
+
+```
+<timestamp UTC> request=<id> actor="<name> <<email>>" <ACTION> <table>#<id> <column>: <old> -> <new>; ...
+```
+
+- `INSERT`, `UPDATE` and `DELETE` list the changed columns (`null` for no value). Cascaded
+  deletes are logged as well.
+- `CONTINGENT_ASSIGN` and `CONTINGENT_REMOVE` describe the change of a share of a unit.
+  The ended and continued phases it causes follow as row entries with the same `request` ID.
+  Both are logged because a single assignment changes several rows: it ends the running
+  phase, creates a new one and cuts and continues the phases of siblings and children.
+  The row entries only show these technical phase changes and which other units were
+  affected. The intent ("unit X: share 3 -> 5, effective from tomorrow") is not visible in
+  any single row, so the business entry states it in one line with the old and new value.
+- The file is reopened after a rotation (e.g. by logrotate).
+
 ## Database migrations
 
 SQL migrations live in `db/migrations/` and use dbmate's up/down sections:

@@ -13,6 +13,7 @@ type StringSetting = Literal[
     "KEYCLOAK_CLIENT_SECRET",
     "FRONTEND_URL",
     "DATABASE_URL",
+    "AUDIT_LOG_PATH",
 ]
 
 

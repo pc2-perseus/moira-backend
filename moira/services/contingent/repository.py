@@ -5,6 +5,7 @@ from fractions import Fraction
 from moira.core.exceptions import ValidationError
 from moira.models import Contingent, NBSContingent
 from moira.repositories.contingent import ContingentRepository
+from moira.services.audit.recorder import record_assignment
 
 from .base import ContingentPhaseService, ContingentValueService
 from .time import as_utc
@@ -94,6 +95,14 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
         # contingents of other units were already moved on by the first request.
         pending = next((c for c in phases if as_utc(c.start_date) > now), None)
         if pending is not None:
+            self._audit(
+                "CONTINGENT_ASSIGN",
+                nbs_contingent,
+                pending,
+                old_share=pending.relative_share,
+                new_share=relative_share,
+                effective_from=pending.start_date,
+            )
             pending.relative_share = relative_share
             return self.repository.save(entity=pending)
 
@@ -115,6 +124,14 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
             start_date=start,
             end_date=nbs_end,
             relative_share=relative_share,
+        )
+        self._audit(
+            "CONTINGENT_ASSIGN",
+            nbs_contingent,
+            phase,
+            old_share=running.relative_share if running is not None else None,
+            new_share=relative_share,
+            effective_from=start,
         )
         changed: list[Contingent] = []
         if running is not None:
@@ -172,6 +189,28 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
         if not pending and not changed:
             return
 
+        old_share = (
+            pending[0].relative_share
+            if pending
+            else running.relative_share
+            if running is not None
+            else None
+        )
+        self._audit(
+            "CONTINGENT_REMOVE",
+            nbs_contingent,
+            Contingent(
+                nbs_contingent_id=nbs_contingent.id,
+                org_unit_id=org_unit_id,
+                research_unit_id=research_unit_id,
+                start_date=start,
+                end_date=as_utc(nbs_contingent.end_date),
+                relative_share=0,
+            ),
+            old_share=old_share,
+            new_share=None,
+            effective_from=start,
+        )
         changed.extend(
             self._continue_affected(
                 all_contingents=all_contingents,
@@ -186,6 +225,28 @@ class RepositoryContingentPhaseService(ContingentPhaseService):
             )
         )
         self.repository.save_all(changed, deleted=pending)
+
+    def _audit(
+        self,
+        action: str,
+        nbs_contingent: NBSContingent,
+        unit: Contingent,
+        *,
+        old_share: int | None,
+        new_share: int | None,
+        effective_from: datetime,
+    ) -> None:
+        assert nbs_contingent.id is not None
+        record_assignment(
+            self.repository.session,
+            action,
+            nbs_contingent_id=nbs_contingent.id,
+            org_unit_id=unit.org_unit_id,
+            research_unit_id=unit.research_unit_id,
+            old_share=old_share,
+            new_share=new_share,
+            effective_from=effective_from,
+        )
 
     @staticmethod
     def _continue_affected(
