@@ -13,7 +13,12 @@ from moira.schemas import (
     ResearchUnitsResponse,
     UnitAccess,
 )
-from moira.services import Security, UnitAccessService, ValidationService
+from moira.services import (
+    NBSAccessService,
+    Security,
+    UnitAccessService,
+    ValidationService,
+)
 from moira.services.validation import ParentValidation
 
 router = APIRouter(prefix="/research-unit", tags=["Research Unit"])

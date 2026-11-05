@@ -16,6 +16,7 @@ from moira.schemas import (
     UnitAccess,
 )
 from moira.services import (
+    NBSAccessService,
     Security,
     UnitAccessService,
     ValidationService,
