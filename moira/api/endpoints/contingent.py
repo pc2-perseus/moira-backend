@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Annotated
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from moira.container import Container
 from moira.core.exceptions import ValidationError
@@ -150,8 +150,8 @@ def get_contingent(
     )
 
 
-# There is no update: a changed share is a new phase. Posting a share for a unit ends the
-# running contingent of this unit tomorrow and starts the new one at that point.
+# New shares start tomorrow at the earliest. Posting again before a phase starts updates
+# it in place; otherwise, a new phase preserves the running contingent until tomorrow.
 @router.post("")
 @inject
 def create_contingent(
@@ -229,3 +229,61 @@ def create_contingent(
     return ContingentResponse.model_validate(
         {"contingent": _to_reads([saved], value_service)[0]}
     )
+
+
+@router.delete("", status_code=204)
+@inject
+def delete_contingent(
+    nbs_contingent_repository: Annotated[
+        NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
+    ],
+    validation_service: Annotated[
+        ValidationService[ContingentValidation],
+        Depends(Provide[Container.contingent_unit_validator]),
+    ],
+    phase_service: Annotated[
+        ContingentPhaseService, Depends(Provide[Container.contingent_phase_service])
+    ],
+    clock: Annotated[Callable[[], datetime], Depends(Provide[Container.clock])],
+    security: Annotated[Security, Depends(Provide[Container.security])],
+    nbs_access_service: Annotated[
+        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    ],
+    resource_access_service: Annotated[
+        ResourceAccessService, Depends(Provide[Container.resource_access_service])
+    ],
+    nbs_id: Annotated[int, Query(gt=0)],
+    nbs_contingent_id: Annotated[int, Query(gt=0)],
+    org_unit_id: Annotated[int | None, Query(gt=0)] = None,
+    research_unit_id: Annotated[int | None, Query(gt=0)] = None,
+) -> Response:
+    user = security.get_user()
+    nbs_access = nbs_access_service.get_access(user=user, nbs_id=nbs_id)
+    betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
+        user=user, nbs_id=nbs_access.nbs_id
+    )
+    nbs_contingent = nbs_contingent_repository.find(id=nbs_contingent_id)
+    if (
+        nbs_contingent is None
+        or nbs_contingent.nbs_id != nbs_access.nbs_id
+        or nbs_contingent.betreiberstandort_id not in betreiberstandort_ids
+    ):
+        raise HTTPException(status_code=404, detail="NBSContingent not found")
+
+    now = as_utc(clock())
+    validation_service.validate(
+        value=ContingentValidation(
+            nbs_id=nbs_access.nbs_id,
+            nbs_contingent_id=nbs_contingent_id,
+            now=now,
+            org_unit_id=org_unit_id,
+            research_unit_id=research_unit_id,
+        )
+    )
+    phase_service.remove(
+        nbs_contingent=nbs_contingent,
+        org_unit_id=org_unit_id,
+        research_unit_id=research_unit_id,
+        now=now,
+    )
+    return Response(status_code=204)

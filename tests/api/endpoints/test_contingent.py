@@ -11,7 +11,6 @@ from tests.services.jwt.helper import multi_nbs_headers
 NOW = datetime(2027, 3, 10, 14, 30, tzinfo=UTC)
 START = datetime(2027, 1, 1, tzinfo=UTC)
 END = datetime(2027, 12, 31, tzinfo=UTC)
-TODAY = "2027-03-10T00:00:00Z"
 TOMORROW = "2027-03-11T00:00:00Z"
 END_ISO = "2027-12-31T00:00:00Z"
 
@@ -107,12 +106,14 @@ def by_unit(response, key) -> dict[int, dict]:
     return {entry[key]: entry for entry in response.json()["contingents"]}
 
 
-def test_first_contingent_runs_from_today_to_end_of_nbs_contingent(client, data, setup):
+def test_first_contingent_runs_from_tomorrow_to_end_of_nbs_contingent(
+    client, data, setup
+):
     response = create(client, data, setup)
 
     assert response.status_code == 200
     contingent = response.json()["contingent"]
-    assert contingent["start_date"] == TODAY
+    assert contingent["start_date"] == TOMORROW
     assert contingent["end_date"] == END_ISO
     assert contingent["relative_share"] == 1
     assert contingent["absolute_value"] == 1000
@@ -132,35 +133,82 @@ def test_first_contingent_starts_with_future_nbs_contingent(
     assert response.json()["contingent"]["start_date"] == "2027-06-01T00:00:00Z"
 
 
-def test_new_phase_ends_running_one(client, data, setup):
+def test_new_phase_ends_running_one(client, data, setup, container):
     first = create(client, data, setup).json()["contingent"]
-    second = create(client, data, setup, relative_share=3)
+    with container.clock.override(Object(lambda: datetime(2027, 3, 11, 9, tzinfo=UTC))):
+        second = create(client, data, setup, relative_share=3)
 
     assert second.status_code == 200
-    # the first was created today and is still running, so the second is the next phase
+    # The first phase has started, so an edit creates the following day's phase.
     new = second.json()["contingent"]
-    assert new["start_date"] == TOMORROW
+    assert new["id"] != first["id"]
+    assert new["start_date"] == "2027-03-12T00:00:00Z"
     assert new["end_date"] == END_ISO
 
     listed = client.get(
         "/contingent", params={"nbs_id": data["nbs_01"]}, headers=NBS_HEADERS
     )
     phases = {entry["id"]: entry for entry in listed.json()["contingents"]}
-    assert phases[first["id"]]["end_date"] == TOMORROW
+    assert phases[first["id"]]["end_date"] == new["start_date"]
+    assert phases[first["id"]]["relative_share"] == 1
+    assert phases[first["id"]]["absolute_value"] == 1000
     assert phases[new["id"]]["relative_share"] == 3
+    assert phases[new["id"]]["absolute_value"] == 1000
+
+    # Removing the pending phase keeps today's allocation and its history intact.
+    with container.clock.override(Object(lambda: datetime(2027, 3, 11, 9, tzinfo=UTC))):
+        for _ in range(2):
+            removed = client.delete(
+                "/contingent",
+                params={
+                    "nbs_id": data["nbs_01"],
+                    "nbs_contingent_id": setup["nbs_contingent"],
+                    "org_unit_id": setup["org_a"],
+                },
+                headers=NBS_HEADERS,
+            )
+            assert removed.status_code == 204
+            listed = client.get(
+                "/contingent", params={"nbs_id": data["nbs_01"]}, headers=NBS_HEADERS
+            )
+            assert listed.json()["contingents"] == [phases[first["id"]]]
 
 
 def test_changing_pending_phase_does_not_add_another(client, data, setup):
-    create(client, data, setup)
-    pending = create(client, data, setup, relative_share=3).json()["contingent"]
-    again = create(client, data, setup, relative_share=5).json()["contingent"]
+    pending = create(client, data, setup).json()["contingent"]
+    changed = create(client, data, setup, relative_share=3).json()["contingent"]
+    again = create(client, data, setup, relative_share=1000).json()["contingent"]
 
-    assert again["id"] == pending["id"]
-    assert again["relative_share"] == 5
+    assert changed["relative_share"] == 3
+    assert changed["absolute_value"] == 1000
+    assert again["id"] == changed["id"] == pending["id"]
+    assert again["start_date"] == pending["start_date"] == TOMORROW
+    assert again["end_date"] == pending["end_date"] == END_ISO
+    assert again["relative_share"] == 1000
+    assert again["absolute_value"] == 1000
     listed = client.get(
         "/contingent", params={"nbs_id": data["nbs_01"]}, headers=NBS_HEADERS
     )
-    assert len(listed.json()["contingents"]) == 2
+    assert len(listed.json()["contingents"]) == 1
+
+    for _ in range(2):
+        removed = client.delete(
+            "/contingent",
+            params={
+                "nbs_id": data["nbs_01"],
+                "nbs_contingent_id": setup["nbs_contingent"],
+                "org_unit_id": setup["org_a"],
+            },
+            headers=NBS_HEADERS,
+        )
+        assert removed.status_code == 204
+        listed = client.get(
+            "/contingent", params={"nbs_id": data["nbs_01"]}, headers=NBS_HEADERS
+        )
+        assert listed.json()["contingents"] == []
+    restored = create(client, data, setup).json()["contingent"]
+    assert restored["start_date"] == TOMORROW
+    assert restored["relative_share"] == 1
 
 
 def test_absolute_values_follow_the_share_tree(client, data, setup):
@@ -198,6 +246,49 @@ def test_absolute_values_follow_the_share_tree(client, data, setup):
         for key, value in by_unit(response, "research_unit_id").items()
         if key is not None
     } == {setup["research_r"]: 375, setup["research_s"]: 125}
+
+    # Removing an ancestor leaves its children's weights but no allocated amount.
+    removed = client.delete(
+        "/contingent",
+        params={
+            "nbs_id": data["nbs_01"],
+            "nbs_contingent_id": setup["nbs_contingent"],
+            "org_unit_id": setup["org_a"],
+        },
+        headers=NBS_HEADERS,
+    )
+    assert removed.status_code == 204
+    response = client.get(
+        "/contingent", params={"nbs_id": data["nbs_01"]}, headers=NBS_HEADERS
+    )
+    assert by_unit(response, "org_unit_id")[setup["org_b"]]["absolute_value"] == 1000
+    assert all(
+        entry["absolute_value"] == 0
+        for entry in response.json()["contingents"]
+        if entry["org_unit_id"] != setup["org_b"]
+    )
+
+    assert setup["org_a"] not in by_unit(response, "org_unit_id")
+    assert (
+        by_unit(response, "research_unit_id")[setup["research_r"]]["relative_share"]
+        == 3
+    )
+    for selector in (
+        {"org_unit_id": setup["org_b"]},
+        {"research_unit_id": setup["research_r"]},
+        {"research_unit_id": setup["research_s"]},
+    ):
+        removed = client.delete(
+            "/contingent",
+            params={
+                "nbs_id": data["nbs_01"],
+                "nbs_contingent_id": setup["nbs_contingent"],
+                **selector,
+            },
+            headers=NBS_HEADERS,
+        )
+        assert removed.status_code == 204
+    assert phases(client, data, setup) == {}
 
 
 def test_unit_below_org_unit_without_share_is_rejected(client, data, setup):
@@ -298,16 +389,30 @@ def test_unit_of_other_nbs_is_rejected(client, data, setup):
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize(
-    "overrides",
-    [
+def test_invalid_requests_are_rejected(client, data, setup):
+    for overrides in (
         {"relative_share": 0},
+        {"relative_share": -1},
+        {"relative_share": 1001},
+        {"relative_share": 0.5},
         {"org_unit_id": None},
         {"research_unit_id": 1},
-    ],
-)
-def test_invalid_requests_are_rejected(client, data, setup, overrides):
-    assert create(client, data, setup, **overrides).status_code == 422
+    ):
+        assert create(client, data, setup, **overrides).status_code == 422
+    for selector in (
+        {},
+        {"org_unit_id": setup["org_a"], "research_unit_id": setup["research_r"]},
+    ):
+        response = client.delete(
+            "/contingent",
+            params={
+                "nbs_id": data["nbs_01"],
+                "nbs_contingent_id": setup["nbs_contingent"],
+                **selector,
+            },
+            headers=NBS_HEADERS,
+        )
+        assert response.status_code == 422
 
 
 def test_expired_nbs_contingent_is_rejected(client, data, setup, database_session):
@@ -353,21 +458,25 @@ def create_tree(client, data, setup):
         )
 
 
-def test_changing_a_share_moves_siblings_and_everything_below_to_a_new_phase(
+def test_removing_a_share_preserves_history_and_updates_related_phases(
     client, data, setup
 ):
     create_tree(client, data, setup)
-    # the structure is only a day old, so use the next day for the change
+    # Advance to the first phase's start day so this changes running allocations.
     with_later_clock = datetime(2027, 3, 11, 9, tzinfo=UTC)
     client.app.state.container.clock.override(Object(lambda: with_later_clock))
 
-    response = create(client, data, setup, org_unit_id=setup["org_a"], relative_share=2)
-    assert response.status_code == 200
+    target = {
+        "nbs_id": data["nbs_01"],
+        "nbs_contingent_id": setup["nbs_contingent"],
+        "org_unit_id": setup["org_a"],
+    }
+    response = client.delete("/contingent", params=target, headers=NBS_HEADERS)
+    assert response.status_code == 204
 
     result = phases(client, data, setup)
     new_start = "2027-03-12T00:00:00Z"
     for key in (
-        ("org", setup["org_a"]),
         ("org", setup["org_b"]),
         ("research", setup["research_r"]),
         ("research", setup["research_s"]),
@@ -379,16 +488,45 @@ def test_changing_a_share_moves_siblings_and_everything_below_to_a_new_phase(
     # the relative shares of the untouched units are carried over
     assert result[("org", setup["org_b"])][1]["relative_share"] == 1
     assert result[("research", setup["research_r"])][1]["relative_share"] == 3
-    # A = 1000 * 2/3, B = 1000 * 1/3, R = A * 3/4, S = A * 1/4
-    assert {key: value[-1]["absolute_value"] for key, value in result.items()} == {
-        ("org", setup["org_a"]): 666,
-        ("org", setup["org_b"]): 333,
-        ("research", setup["research_r"]): 500,
-        ("research", setup["research_s"]): 166,
+    assert len(result[("org", setup["org_a"])]) == 1
+    assert result[("org", setup["org_a"])][0]["end_date"] == new_start
+    assert {
+        key: value[-1]["absolute_value"]
+        for key, value in result.items()
+        if len(value) == 2
+    } == {
+        ("org", setup["org_b"]): 1000,
+        ("research", setup["research_r"]): 0,
+        ("research", setup["research_s"]): 0,
     }
     # the history shows what was valid before
     assert result[("org", setup["org_a"])][0]["absolute_value"] == 500
     assert result[("research", setup["research_r"])][0]["absolute_value"] == 375
+
+    assert (
+        client.delete("/contingent", params=target, headers=NBS_HEADERS).status_code
+        == 204
+    )
+    assert phases(client, data, setup) == result
+
+    # Removing and reassigning a sibling must not resurrect A's removed share.
+    sibling = {**target, "org_unit_id": setup["org_b"]}
+    assert (
+        client.delete("/contingent", params=sibling, headers=NBS_HEADERS).status_code
+        == 204
+    )
+    create(client, data, setup, org_unit_id=setup["org_b"], relative_share=2)
+    assert (
+        phases(client, data, setup)[("org", setup["org_a"])]
+        == result[("org", setup["org_a"])]
+    )
+
+    # A can be restored on the same day without duplicating anyone else's phases.
+    restored = create(client, data, setup, relative_share=2)
+    assert restored.status_code == 200
+    assert restored.json()["contingent"]["start_date"] == new_start
+    assert restored.json()["contingent"]["absolute_value"] == 500
+    assert all(len(value) == 2 for value in phases(client, data, setup).values())
 
 
 def test_units_of_other_branches_keep_their_phase(client, data, setup):

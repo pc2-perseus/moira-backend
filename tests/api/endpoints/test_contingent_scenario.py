@@ -283,7 +283,7 @@ def test_siblings_add_up_to_their_parent(client, scenario):
 # (with the same share) on its own that starts together with the new units.
 
 CHANGE_DAY = datetime(2027, 5, 1, tzinfo=UTC)
-NEXT_PHASE_START = "2027-05-01T00:00:00Z"
+NEXT_PHASE_START = "2027-05-02T00:00:00Z"
 
 CHANGED_SHARES = {
     "schneidereith": (3, 2, 1, 5),
@@ -411,7 +411,7 @@ def test_unchanged_and_new_units_have_a_single_phase(client, after_change):
     for unit in ("schneidereith", "schmidt"):
         for resource in RESOURCES:
             (phase,) = phases[(unit, resource)]
-            assert phase["start_date"] == "2027-05-01T00:00:00Z"
+            assert phase["start_date"] == NEXT_PHASE_START
 
 
 def test_changed_shares_end_the_old_phase_and_keep_its_history(client, after_change):
@@ -551,7 +551,7 @@ def test_redistribution_only_continues_what_depends_on_the_changed_shares(
     )
 
     for key, value in phases.items():
-        # AG Meier and AG Müller already have the phase of the change on 2027-05-01
+        # AG Meier and AG Müller already have a phase starting on 2027-05-02.
         before = 2 if key[0] in ("meier", "mueller") else 1
         if key not in CONTINUED_IN_REDISTRIBUTION:
             assert len(value) == before, key

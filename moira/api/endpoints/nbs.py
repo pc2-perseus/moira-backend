@@ -4,7 +4,7 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Path
 
 from moira.container import Container
-from moira.core.exceptions import ForbiddenError
+from moira.core.exceptions import ForbiddenError, NotFoundError
 from moira.repositories.nbs import NBSRepository
 from moira.schemas import (
     NBSAuthorisedProjectIdRequestModel,
@@ -33,6 +33,31 @@ def get(
         nbs = nbs_repository.find_by(codes=user.nbs_access)
 
     return NBSListResponse.model_validate({"nbs": nbs})
+
+
+@router.get("/{id}")
+@inject
+def get_nbs(
+    id: Annotated[int, Path(gt=0)],
+    nbs_repository: Annotated[
+        NBSRepository, Depends(Provide[Container.nbs_repository])
+    ],
+    security: Annotated[Security, Depends(Provide[Container.security])],
+) -> NBSResponse:
+    user = security.get_user()
+    nbs = nbs_repository.find(id=id)
+    if nbs is None:
+        raise NotFoundError("NBS not found")
+
+    if user.betreiberstandort is not None:
+        assigned = nbs_repository.find_by(betreiberstandort_code=user.betreiberstandort)
+        allowed = any(site.id == id for site in assigned)
+    else:
+        allowed = nbs.id_for_cid in user.nbs_access
+    if not allowed:
+        raise ForbiddenError("NBS not allowed")
+
+    return NBSResponse.model_validate({"nbs": nbs})
 
 
 @router.put("/{id}/authorised-project-id")

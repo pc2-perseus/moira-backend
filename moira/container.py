@@ -198,14 +198,17 @@ class Container(DeclarativeContainer):
             ),
         )
     )
+    contingent_unit_validator: Provider[ValidationService[ContingentValidation]] = (
+        Factory(
+            ContingentUnitValidator,
+            org_unit_repository=org_unit_repository,
+            research_unit_repository=research_unit_repository,
+        )
+    )
     contingent_validator: Provider[ValidationService[ContingentValidation]] = Factory(
         CompositeValidationService,
         validators=List(
-            Factory(
-                ContingentUnitValidator,
-                org_unit_repository=org_unit_repository,
-                research_unit_repository=research_unit_repository,
-            ),
+            contingent_unit_validator,
             Factory(
                 ContingentParentValidator,
                 org_unit_repository=org_unit_repository,

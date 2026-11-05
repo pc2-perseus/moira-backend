@@ -34,7 +34,7 @@ class ContingentRequestModel(BaseModel):
     nbs_contingent_id: int = Field(gt=0)
     org_unit_id: int | None = Field(default=None, gt=0)
     research_unit_id: int | None = Field(default=None, gt=0)
-    relative_share: int = Field(ge=1)
+    relative_share: int = Field(ge=1, le=1000)
 
     @model_validator(mode="after")
     def exactly_one_unit(self) -> Self:

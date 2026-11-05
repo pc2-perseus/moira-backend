@@ -12,13 +12,15 @@ if TYPE_CHECKING:
 
 # A Contingent assigns part of a NBSContingent to an OrgUnit or a ResearchUnit for a timeframe.
 #
-# The share is NOT a percentage. NBS administrators assign a plain positive number (a weight),
-# and the actual fraction is derived from the weights of all siblings:
+# The share is NOT a percentage. NBS administrators assign a whole-number weight from
+# 1 to 1000, and the actual fraction is derived from the weights of all siblings:
 #
 #     fraction = relative_share / sum(relative_share of all siblings, including itself)
 #
 # Siblings are the Contingents of the same NBSContingent whose units have the same parent
-# and whose timeframes overlap. Root OrgUnits (no parent) are siblings of each other.
+# and whose timeframes overlap. Root OrgUnits and ResearchUnits (no parent) are siblings.
+# An absent contingent means no allocation for that phase. A unit below an ancestor
+# without a contingent also receives nothing.
 #
 # Examples (siblings -> resulting fraction of their parent):
 #     one unit with share 1             -> 100%

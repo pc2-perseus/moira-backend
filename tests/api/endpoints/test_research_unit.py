@@ -1,12 +1,18 @@
+from datetime import UTC, datetime
+
 import pytest
 from sqlmodel import select
 
 from moira.models import (
     BetreiberStandort,
+    Contingent,
+    NBSContingent,
     OrgUnit,
     ResearchUnit,
     ResearchUnitToBetreiberStandort,
+    Resource,
 )
+from moira.models.resource import ResourceType
 from tests.services.jwt.helper import multi_nbs_headers
 
 
@@ -85,6 +91,9 @@ def test_create_and_update_units(client, data, headers, tree, parent):
         "research-units"
     ]
     assert updated in listed
+    detail = client.get(f"/research-unit/{unit['id']}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["research-unit"] == updated
 
 
 def test_update_rejects_blank_short_code(client, data, headers, tree):
@@ -110,6 +119,44 @@ def test_reject_research_unit_as_parent(client, data, headers, tree):
 def test_research_deletion_cleans_links_and_preserves_parent(
     client, database_session, data, headers, tree
 ):
+    resource = Resource(
+        betreiberstandort_id=data["bs_01"],
+        name="CPU",
+        short_code="CPU",
+        unit="h",
+        unit_factor=1,
+        type=ResourceType.CUMULATIVE,
+    )
+    database_session.add(resource)
+    database_session.flush()
+    budget = NBSContingent(
+        nbs_id=data["nbs_01"],
+        betreiberstandort_id=data["bs_01"],
+        resource_id=resource.id,
+        value=1000,
+        start_date=datetime(2025, 1, 1, tzinfo=UTC),
+        end_date=datetime(2028, 1, 1, tzinfo=UTC),
+    )
+    database_session.add(budget)
+    database_session.flush()
+    for org_id, research_id in [(10, None), (None, 100), (None, 101), (None, 102)]:
+        for year in (2025, 2026, 2027):
+            database_session.add(
+                Contingent(
+                    nbs_contingent_id=budget.id,
+                    org_unit_id=org_id,
+                    research_unit_id=research_id,
+                    relative_share=1,
+                    start_date=datetime(year, 1, 1, tzinfo=UTC),
+                    end_date=datetime(year + 1, 1, 1, tzinfo=UTC),
+                )
+            )
+    database_session.commit()
+    allocations = [
+        phase.model_dump()
+        for phase in database_session.exec(select(Contingent).order_by(Contingent.id))
+    ]
+
     response = client.delete(
         "/research-unit/100", params={"nbs_id": data["nbs_01"]}, headers=headers
     )
@@ -123,6 +170,12 @@ def test_research_deletion_cleans_links_and_preserves_parent(
     } == {101, 102, 103}
     assert len(database_session.exec(select(OrgUnit)).all()) == 5
     assert len(database_session.exec(select(BetreiberStandort)).all()) == 3
+    assert [
+        phase.model_dump()
+        for phase in database_session.exec(select(Contingent).order_by(Contingent.id))
+    ] == [phase for phase in allocations if phase["research_unit_id"] != 100]
+    assert len(database_session.exec(select(NBSContingent)).all()) == 1
+    assert len(database_session.exec(select(Resource)).all()) == 1
 
 
 @pytest.mark.parametrize(
