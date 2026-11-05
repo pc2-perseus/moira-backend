@@ -25,3 +25,13 @@ class ResearchUnitRequestModel(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     short_code: str = Field(min_length=1, max_length=64)
     parent_id: int | None = Field(default=None, gt=0)
+
+
+class ResearchUnitCIDRequestModel(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    cid: str | None = Field(pattern=r"^[0-9]{6}$")
+
+
+class ResearchUnitCIDResponse(BaseModel):
+    cid: str | None

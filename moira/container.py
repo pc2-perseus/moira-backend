@@ -26,6 +26,9 @@ from moira.repositories.nbs import NBSRepository
 from moira.repositories.nbs_contingent import NBSContingentRepository
 from moira.repositories.org_unit import OrgUnitRepository
 from moira.repositories.research_unit import ResearchUnitRepository
+from moira.repositories.research_unit_to_betreiberstandort import (
+    ResearchUnitToBetreiberStandortRepository,
+)
 from moira.repositories.resource import ResourceRepository
 from moira.services import (
     AuditLog,
@@ -142,6 +145,9 @@ class Container(DeclarativeContainer):
     research_unit_repository: Provider[ResearchUnitRepository] = Factory(
         ResearchUnitRepository, session=session
     )
+    research_unit_to_betreiberstandort_repository: Provider[
+        ResearchUnitToBetreiberStandortRepository
+    ] = Factory(ResearchUnitToBetreiberStandortRepository, session=session)
 
     resource_repository: Provider[ResourceRepository] = Factory(
         ResourceRepository, session=session
