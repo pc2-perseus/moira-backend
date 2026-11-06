@@ -96,16 +96,16 @@ All mock users have the password `moira-password`.
 | `staff-siegen`    | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement                    |
 | `staff-muenster`  | `hpc_support_staff` for CID `01-02-000000`                                                                       |
 | `staff-multi`     | `hpc_support_staff` for CIDs `02-01-000000` and `01-02-000000`: NBS 01 with provider 02, NBS 02 with provider 01 |
-| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorised_project_id` `000001` |
+| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorized_group_id` `000001` |
 | `pc-siegen`       | `hpc_project_pc` and `hpc_project_member` for CID `01-01-000002`, no staff role: restricted to project `000002`  |
 | `pi-multi`        | PI for `01-01-000001` and `01-02-000002`, PC for `01-01-000003`, member only for `01-01-000004` (grants nothing): NBS 01 projects `000001` and `000003`, NBS 02 project `000002` |
 | `no-entitlements` | none (the claim is absent from the token)                                                                        |
 
 Users with `hpc_support_staff` (`10000043-3`) have full access to their NBS. Users with
 `hpc_project_pi` (`10000041-7`) or `hpc_project_pc` (`10000042-5`) can log in as well, but
-only see the OrgUnits (and their descendants) whose `authorised_project_id` equals the
-project part of one of their PI/PC CIDs. These project IDs are stored per NBS in the JWT
-claim `authorised_project_ids`; an NBS with a staff entitlement is never restricted.
+only see the OrgUnits (and their descendants) whose `authorized_group_id` equals the
+project part of one of their PI/PC CIDs. These group IDs are stored per NBS in the JWT
+claim `authorized_group_ids`; an NBS with a staff entitlement is never restricted.
 
 Entitlements follow the HPC.nrw context role format:
 
@@ -197,9 +197,9 @@ GET /betreiberstandorte?nbs_id=1
 
 Responses use wrappers such as `{"org-units": [...]}`; the frontend builds the tree.
 
-NBS records are read-only except for the authorised project ID (the 6-digit project part
+NBS records are read-only except for the authorized group ID (the 6-digit project part
 of a CID, meant for PIs/PCs without a staff role). Set or change it with
-`PUT /nbs/{id}/authorised-project-id` and the body `{"authorised_project_id": "000001"}`;
+`PUT /nbs/{id}/authorized-group-id` and the body `{"authorized_group_id": "000001"}`;
 `null` clears it. The field is required in the body. The caller needs a grant for that NBS.
 The token's `nbs_access` grants control reads and writes. `/admin` routes were removed;
 clients use the routes above, and legacy provider-scoped JWTs must be regenerated.
@@ -219,6 +219,8 @@ uv run python -m moira.cli.token \
 
 Grants map NBS codes to provider codes, preserving leading zeros. The command prints
 only the JWT. `SERVICE_TOKEN_LIFETIME_DAYS` defaults to 365.
+Use `--authorized-group-ids '{"01":["000001"]}'` with `--nbs-access` to restrict
+access to the subtrees granted by these group IDs.
 A token for a Betreiberstandort (e.g. to manage its resources) is generated with
 `--betreiberstandort 01` instead of `--nbs-access`; the two options are mutually exclusive.
 Browser login tokens renew within `SESSION_MAX_SECONDS`; generated tokens do not renew.
@@ -240,7 +242,7 @@ nbs:
   - id_for_cid: "01"
     name: "Universität Siegen"
     short_code: "UNI-SI"
-    authorised_project_id: "000001"   # optional, project part of a CID (6 digits)
+    authorized_group_id: "000001"   # optional, project part of a CID (6 digits)
     betreiberstandorte: ["01"]   # references id_for_cid of the Betreiberstandorte
 ```
 
@@ -251,7 +253,7 @@ uv run python -m moira.cli.seed --file stammdaten.yaml
 ```
 
 Entries are matched by `id_for_cid` (two digits); existing ones get `name`,
-`short_code` and `authorised_project_id` updated (an omitted `authorised_project_id`
+`short_code` and `authorized_group_id` updated (an omitted `authorized_group_id`
 clears it), missing links are added, nothing is deleted. The whole import
 runs in one transaction, so invalid files change nothing.
 

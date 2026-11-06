@@ -26,18 +26,18 @@ class OrgUnitRepository(Repository[OrgUnit]):
         return list(self.session.exec(statement).all())
 
     def find_subtree_ids(
-        self, *, nbs_id: int, authorised_project_ids: Collection[str]
+        self, *, nbs_id: int, authorized_group_ids: Collection[str]
     ) -> set[int]:
         """
-        IDs of all OrgUnits of the NBS that carry one of the project IDs, plus all their
-        descendants. Project IDs further down in a subtree are irrelevant.
+        IDs of all OrgUnits of the NBS that carry one of the group IDs, plus all their
+        descendants. Group IDs further down in a subtree are irrelevant.
         """
-        # the NBS filter is essential: a project ID of one NBS must not open another
+        # the NBS filter is essential: a group ID of one NBS must not open another
         # NBS. One query per level, to stay independent of the database dialect.
         roots = self.session.exec(
             select(OrgUnit.id).where(
                 OrgUnit.nbs_id == nbs_id,
-                col(OrgUnit.authorised_project_id).in_(authorised_project_ids),
+                col(OrgUnit.authorized_group_id).in_(authorized_group_ids),
             )
         ).all()
         found: set[int] = {id for id in roots if id is not None}

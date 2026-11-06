@@ -13,9 +13,9 @@ class Token(BaseModel):
     name: str = Field(min_length=1)
     email: str = Field(min_length=1)
     nbs_access: dict[str, list[str]]
-    # NBS code -> project IDs of the PI/PC entitlements. An NBS listed here is restricted
-    # to the OrgUnit subtrees of these projects; an NBS missing here is fully accessible.
-    authorised_project_ids: dict[str, list[str]] = Field(default_factory=dict)
+    # NBS code -> group IDs of the PI/PC entitlements. An NBS listed here is restricted
+    # to the OrgUnit subtrees of these groups; an NBS missing here is fully accessible.
+    authorized_group_ids: dict[str, list[str]] = Field(default_factory=dict)
     # id_for_cid of the Betreiberstandort this token acts for, unset for NBS users
     betreiberstandort: str | None = None
     renew_until: datetime | None = None
@@ -37,15 +37,15 @@ class User(BaseModel):
     name: str
     email: str
     nbs_access: dict[str, list[str]]
-    authorised_project_ids: dict[str, list[str]] = Field(default_factory=dict)
+    authorized_group_ids: dict[str, list[str]] = Field(default_factory=dict)
     betreiberstandort: str | None = None
 
 
 class NBSAccess(BaseModel):
     nbs_id: int
     betreiberstandort_codes: list[str]
-    # project IDs the user is restricted to, None for full access to the NBS
-    authorised_project_ids: list[str] | None = None
+    # group IDs the user is restricted to, None for full access to the NBS
+    authorized_group_ids: list[str] | None = None
 
 
 class UnitAccess(BaseModel):

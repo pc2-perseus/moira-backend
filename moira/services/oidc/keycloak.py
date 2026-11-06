@@ -101,7 +101,7 @@ class KeycloakOIDCLoginService(LoginService):
                 name=f"{claims['given_name']} {claims['family_name']}",
                 email=claims["email"],
                 nbs_access=self.entitlements.get_nbs_access(entitlements=entitlements),
-                authorised_project_ids=self.entitlements.get_authorised_project_ids(
+                authorized_group_ids=self.entitlements.get_authorized_group_ids(
                     entitlements=entitlements
                 ),
                 iat=now,
@@ -192,7 +192,7 @@ class HPCNRWEntitlementService(EntitlementService):
             for nbs in sorted({ent.nbs for ent in granting})
         }
 
-    def get_authorised_project_ids(
+    def get_authorized_group_ids(
         self, entitlements: list[Entitlement]
     ) -> dict[str, list[str]]:
         # staff has full access to an NBS, which wins over any project restriction

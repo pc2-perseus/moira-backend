@@ -30,7 +30,7 @@ class PyJWTService(JWTService):
             self.settings.get(env="JWT_SECRET_KEY"),
             algorithms=[ALGORITHM],
             issuer="moira",
-            options={"require": ["iss", "exp", "iat", "sub"]},
+            options={"require": ["iss", "exp", "iat", "sub", "authorized_group_ids"]},
         )
         try:
             return Token.model_validate(payload)

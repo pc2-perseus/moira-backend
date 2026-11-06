@@ -23,10 +23,10 @@ class TokenCommand(Command):
             help='NBS-to-provider grants as JSON, e.g. {"01": ["01", "02"]}',
         )
         parser.add_argument(
-            "--authorised-project-ids",
+            "--authorized-group-ids",
             type=json.loads,
             help=(
-                "Restrict NBS access to project subtrees as JSON, "
+                "Restrict NBS access to group subtrees as JSON, "
                 'e.g. {"01": ["123123"]}; requires --nbs-access'
             ),
         )
@@ -36,8 +36,8 @@ class TokenCommand(Command):
         )
 
     def execute(self, arguments: Namespace) -> None:
-        if arguments.authorised_project_ids and not arguments.nbs_access:
-            raise SystemExit("--authorised-project-ids requires --nbs-access")
+        if arguments.authorized_group_ids and not arguments.nbs_access:
+            raise SystemExit("--authorized-group-ids requires --nbs-access")
         settings: SettingsService = self.container.settings_service()
         now = datetime.now(UTC)
         token = Token(
@@ -45,7 +45,7 @@ class TokenCommand(Command):
             name=arguments.name.strip(),
             email=arguments.email.strip(),
             nbs_access=arguments.nbs_access or {},
-            authorised_project_ids=arguments.authorised_project_ids or {},
+            authorized_group_ids=arguments.authorized_group_ids or {},
             betreiberstandort=(arguments.betreiberstandort or "").strip() or None,
             iat=now,
             exp=now + timedelta(days=settings.get(env="SERVICE_TOKEN_LIFETIME_DAYS")),

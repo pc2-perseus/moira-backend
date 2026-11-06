@@ -7,7 +7,7 @@ from moira.container import Container
 from moira.core.exceptions import ForbiddenError, NotFoundError
 from moira.repositories.nbs import NBSRepository
 from moira.schemas import (
-    NBSAuthorisedProjectIdRequestModel,
+    NBSAuthorizedGroupIdRequestModel,
     NBSListResponse,
     NBSResponse,
 )
@@ -60,11 +60,11 @@ def get_nbs(
     return NBSResponse.model_validate({"nbs": nbs})
 
 
-@router.put("/{id}/authorised-project-id")
+@router.put("/{id}/authorized-group-id")
 @inject
-def set_authorised_project_id(
+def set_authorized_group_id(
     id: Annotated[int, Path(gt=0)],
-    body: NBSAuthorisedProjectIdRequestModel,
+    body: NBSAuthorizedGroupIdRequestModel,
     nbs_repository: Annotated[
         NBSRepository, Depends(Provide[Container.nbs_repository])
     ],
@@ -75,12 +75,12 @@ def set_authorised_project_id(
 ) -> NBSResponse:
     # raises 404 for an unknown NBS and 403 without a grant for it
     nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=id)
-    # PIs and PCs are restricted to their project subtrees
-    if nbs_access.authorised_project_ids is not None:
+    # PIs and PCs are restricted to the subtrees of their authorized groups.
+    if nbs_access.authorized_group_ids is not None:
         raise ForbiddenError("Restricted users may not change the NBS")
     stored = nbs_repository.find(id=nbs_access.nbs_id)
     assert stored is not None
 
-    stored.authorised_project_id = body.authorised_project_id
+    stored.authorized_group_id = body.authorized_group_id
     saved = nbs_repository.save(entity=stored)
     return NBSResponse.model_validate({"nbs": saved})

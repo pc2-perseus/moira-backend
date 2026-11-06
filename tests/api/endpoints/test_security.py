@@ -1,5 +1,8 @@
 from datetime import timedelta
 
+import jwt
+
+from moira.services.jwt.pyjwt import ALGORITHM
 from tests.services.jwt.helper import (
     _create_jwt,
     _get_me,
@@ -10,6 +13,7 @@ from tests.services.jwt.helper import (
     create_jwt,
     decode_jwt,
 )
+from tests.services.settings.helper import TEST_SECRET
 
 
 def test_me_returns_user(client):
@@ -21,7 +25,7 @@ def test_me_returns_user(client):
             "name": "Stella Siegen",
             "email": "staff-siegen@example.com",
             "nbs_access": {"01": ["01", "02"]},
-            "authorised_project_ids": {},
+            "authorized_group_ids": {},
             "betreiberstandort": None,
         }
     }
@@ -82,16 +86,19 @@ def test_me_rejects_invalid_token(client):
     assert _get_me(client, "not-a-token").status_code == 401
 
 
-def test_me_returns_authorised_project_ids(client):
+def test_me_returns_and_renews_authorized_group_ids(client):
     token = create_jwt(
         sub="pi",
         name="Pia Siegen",
         email="pi@example.com",
         nbs_access={"01": ["01"]},
-        authorised_project_ids={"01": ["123123"]},
+        authorized_group_ids={"01": ["123123"]},
+        now=_now() - _lifetime() / 2 - timedelta(seconds=5),
     )
 
     response = _get_me(client, token)
 
     assert response.status_code == 200
-    assert response.json()["user"]["authorised_project_ids"] == {"01": ["123123"]}
+    assert response.json()["user"]["authorized_group_ids"] == {"01": ["123123"]}
+    renewed, _ = _renewed_cookie(response)
+    assert renewed.authorized_group_ids == {"01": ["123123"]}

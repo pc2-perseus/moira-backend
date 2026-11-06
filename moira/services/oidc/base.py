@@ -70,7 +70,7 @@ class EntitlementService(ABC):
         """NBS code -> Betreiberstandort codes, for staff, PI and PC entitlements."""
 
     @abstractmethod
-    def get_authorised_project_ids(
+    def get_authorized_group_ids(
         self, entitlements: list[Entitlement]
     ) -> dict[str, list[str]]:
-        """NBS code -> project IDs of PI/PC entitlements, without NBSs with staff access."""
+        """NBS code -> group IDs of PI/PC entitlements, without NBSs with staff access."""

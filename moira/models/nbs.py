@@ -18,8 +18,8 @@ class NBS(SQLModel, table=True):
     name: str
     short_code: str
     id_for_cid: str = Field(unique=True, index=True)
-    # Project part of a CID. Reserved for granting PIs/PCs of this project access to all units of this NB;
-    authorised_project_id: str | None = Field(default=None)
+    # The CID's project part, used as the group ID granting PIs/PCs access to all NBS units.
+    authorized_group_id: str | None = Field(default=None)
 
     allowed_betreiberstandorte: list[BetreiberStandort] = Relationship(
         back_populates="allowed_nbs", link_model=NBSToBetreiberStandort

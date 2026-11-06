@@ -1,4 +1,4 @@
-"""Access of PIs and PCs, who are restricted to OrgUnit subtrees by project ID."""
+"""Access of PIs and PCs, who are restricted to OrgUnit subtrees by group ID."""
 
 from datetime import UTC, datetime
 
@@ -27,13 +27,13 @@ def frozen_clock(container):
         yield
 
 
-def restricted(project_ids: dict[str, list[str]], nbs_access=None):
+def restricted(group_ids: dict[str, list[str]], nbs_access=None):
     token = create_jwt(
         sub="pi",
         name="Pia Siegen",
         email="pi@example.com",
         nbs_access=nbs_access or {"01": ["01", "02"]},
-        authorised_project_ids=project_ids,
+        authorized_group_ids=group_ids,
     )
     return {"Authorization": f"Bearer {token}"}
 
@@ -63,7 +63,7 @@ def tree(database_session, data):
                 short_code=f"O{id}",
                 nbs_id=data[f"nbs_{nbs}"],
                 parent_id=parent,
-                authorised_project_id=project,
+                authorized_group_id=project,
             )
         )
         database_session.flush()
@@ -99,14 +99,14 @@ def test_staff_sees_everything(client, data, tree):
     assert research_unit_ids(client, data, STAFF) == {100, 101, 102, 103, 104}
 
 
-def test_project_id_opens_its_subtree_including_nested_units(client, data, tree):
+def test_group_id_opens_its_subtree_including_nested_units(client, data, tree):
     headers = restricted({"01": ["111111"]})
 
     assert org_unit_ids(client, data, headers) == {10, 11, 12}
     assert research_unit_ids(client, data, headers) == {100, 101}
 
 
-def test_nested_project_id_alone_opens_only_its_subtree(client, data, tree):
+def test_nested_group_id_alone_opens_only_its_subtree(client, data, tree):
     headers = restricted({"01": ["222222"]})
 
     assert org_unit_ids(client, data, headers) == {11, 12}
@@ -127,7 +127,7 @@ def test_unknown_project_sees_nothing(client, data, tree):
     assert research_unit_ids(client, data, headers) == set()
 
 
-def test_project_id_does_not_open_other_nbs(client, data, tree):
+def test_group_id_does_not_open_other_nbs(client, data, tree):
     # 111111 also exists in NBS 02, but the user is only restricted in NBS 01
     headers = restricted({"01": ["111111"]}, nbs_access={"01": ["01"], "02": ["03"]})
 
@@ -139,9 +139,9 @@ def test_project_id_does_not_open_other_nbs(client, data, tree):
     assert org_unit_ids(client, data, headers, "nbs_01") == {10, 11, 12, 20, 40}
 
 
-def test_project_id_of_the_nbs_opens_all_units(client, database_session, data, tree):
+def test_group_id_of_the_nbs_opens_all_units(client, database_session, data, tree):
     nbs = database_session.get(NBS, data["nbs_01"])
-    nbs.authorised_project_id = "555555"
+    nbs.authorized_group_id = "555555"
     database_session.add(nbs)
     database_session.commit()
 
@@ -181,7 +181,7 @@ def test_root_org_unit_can_be_changed_and_deleted(client, data, tree):
         json={
             "name": "Renamed",
             "short_code": "O10",
-            "authorised_project_id": "111111",
+            "authorized_group_id": "111111",
         },
     )
     assert response.status_code == 200
@@ -300,17 +300,17 @@ def test_research_unit_changes_are_limited_to_the_subtree(client, data, tree):
     )
 
 
-def test_restricted_user_cannot_change_the_nbs_project_id(client, data, tree):
-    url = f"/nbs/{data['nbs_01']}/authorised-project-id"
+def test_restricted_user_cannot_change_the_nbs_group_id(client, data, tree):
+    url = f"/nbs/{data['nbs_01']}/authorized-group-id"
 
     response = client.put(
         url,
         headers=restricted({"01": ["111111"]}),
-        json={"authorised_project_id": None},
+        json={"authorized_group_id": None},
     )
     assert response.status_code == 403
 
-    response = client.put(url, headers=STAFF, json={"authorised_project_id": "000001"})
+    response = client.put(url, headers=STAFF, json={"authorized_group_id": "000001"})
     assert response.status_code == 200
 
 

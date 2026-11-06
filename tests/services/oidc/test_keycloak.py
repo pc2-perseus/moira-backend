@@ -213,26 +213,26 @@ def test_get_nbs_access_combines_staff_and_project_roles(entitlement_service):
     }
 
 
-def test_get_authorised_project_ids_collects_all_projects(entitlement_service):
+def test_get_authorized_group_ids_collects_all_projects(entitlement_service):
     second = PI.replace("123123", "000042")
     duplicate = PC.replace("02-02", "01-01").replace("456456", "123123")
 
-    result = entitlement_service.get_authorised_project_ids(
+    result = entitlement_service.get_authorized_group_ids(
         entitlement_service.parse_entitlements([PI, second, duplicate, PC, MEMBER])
     )
 
     assert result == {"01": ["000042", "123123"], "02": ["456456"]}
 
 
-def test_get_authorised_project_ids_staff_wins_for_same_nbs(entitlement_service):
+def test_get_authorized_group_ids_staff_wins_for_same_nbs(entitlement_service):
     staff_nbs_01 = STAFF.replace("01-02-000003", "05-01-000000")
 
-    result = entitlement_service.get_authorised_project_ids(
+    result = entitlement_service.get_authorized_group_ids(
         entitlement_service.parse_entitlements([staff_nbs_01, PI, PC])
     )
 
     assert result == {"02": ["456456"]}
 
 
-def test_get_authorised_project_ids_empty(entitlement_service):
-    assert entitlement_service.get_authorised_project_ids([]) == {}
+def test_get_authorized_group_ids_empty(entitlement_service):
+    assert entitlement_service.get_authorized_group_ids([]) == {}

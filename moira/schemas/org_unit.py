@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
-from moira.schemas.project_id import ProjectId
+from moira.schemas.group_id import GroupId
 
 
 class OrgUnitRead(BaseModel):
@@ -9,7 +9,7 @@ class OrgUnitRead(BaseModel):
     id: int
     name: str
     short_code: str
-    authorised_project_id: str | None
+    authorized_group_id: str | None
     nbs_id: int
     parent_id: int | None
 
@@ -23,9 +23,9 @@ class OrgUnitResponse(BaseModel):
 
 
 class OrgUnitRequestModel(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     name: str = Field(min_length=1, max_length=255)
     short_code: str = Field(min_length=1, max_length=64)
-    authorised_project_id: ProjectId | None = None
+    authorized_group_id: GroupId | None = None
     parent_id: int | None = Field(default=None, gt=0)

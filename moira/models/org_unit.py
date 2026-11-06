@@ -14,8 +14,8 @@ class OrgUnit(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     short_code: str
-    # Project part of a CID. Reserved for granting PIs/PCs of this project access to this OrgUnit and its descendants
-    authorised_project_id: str | None = Field(default=None)
+    # The CID's project part, used as the group ID granting PIs/PCs access to this subtree.
+    authorized_group_id: str | None = Field(default=None)
     nbs_id: int = Field(foreign_key="nbs.id")
     nbs: NBS = Relationship(back_populates="org_units")
     parent_id: int | None = Field(default=None, foreign_key="orgunit.id")

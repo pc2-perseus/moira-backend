@@ -5,7 +5,7 @@ from .contingent import ContingentRequestModel as ContingentRequestModel
 from .contingent import ContingentResponse as ContingentResponse
 from .contingent import ContingentsResponse as ContingentsResponse
 from .nbs import (
-    NBSAuthorisedProjectIdRequestModel as NBSAuthorisedProjectIdRequestModel,
+    NBSAuthorizedGroupIdRequestModel as NBSAuthorizedGroupIdRequestModel,
 )
 from .nbs import NBSListResponse as NBSListResponse
 from .nbs import NBSRead as NBSRead

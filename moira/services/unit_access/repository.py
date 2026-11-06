@@ -17,21 +17,21 @@ class RepositoryUnitAccessService(UnitAccessService):
 
     def get_access(self, user: User, nbs_id: int) -> UnitAccess:
         nbs_access = self.nbs_access_service.get_access(user=user, nbs_id=nbs_id)
-        project_ids = nbs_access.authorised_project_ids
+        group_ids = nbs_access.authorized_group_ids
 
-        if project_ids is None:
+        if group_ids is None:
             return UnitAccess(nbs_id=nbs_access.nbs_id)
 
-        # a project ID on the NBS itself grants access to all of its units
+        # a group ID on the NBS itself grants access to all of its units
         nbs = self.nbs_repository.find(id=nbs_access.nbs_id)
-        if nbs is not None and nbs.authorised_project_id in project_ids:
+        if nbs is not None and nbs.authorized_group_id in group_ids:
             return UnitAccess(nbs_id=nbs_access.nbs_id)
 
         return UnitAccess(
             nbs_id=nbs_access.nbs_id,
             org_unit_ids=frozenset(
                 self.org_unit_repository.find_subtree_ids(
-                    nbs_id=nbs_access.nbs_id, authorised_project_ids=project_ids
+                    nbs_id=nbs_access.nbs_id, authorized_group_ids=group_ids
                 )
             ),
         )

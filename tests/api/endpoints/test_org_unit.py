@@ -267,50 +267,50 @@ def test_create_and_update_units(client, data, headers, tree, parent):
     assert detail.json()["org-unit"] == updated
 
 
-def test_authorised_project_id_can_be_set_read_and_cleared(client, data, headers):
+def test_authorized_group_id_can_be_set_read_and_cleared(client, data, headers):
     query = {"nbs_id": data["nbs_01"]}
     body = {"name": "Org", "short_code": "O"}
 
     response = client.post("/org-unit", params=query, headers=headers, json=body)
     assert response.status_code == 200
     unit = response.json()["org-unit"]
-    assert unit["authorised_project_id"] is None
+    assert unit["authorized_group_id"] is None
 
     response = client.put(
         f"/org-unit/{unit['id']}",
         params=query,
         headers=headers,
-        json={**body, "authorised_project_id": " 000001 "},
+        json={**body, "authorized_group_id": " 000001 "},
     )
     assert response.status_code == 200
-    assert response.json()["org-unit"]["authorised_project_id"] == "000001"
+    assert response.json()["org-unit"]["authorized_group_id"] == "000001"
     listed = client.get("/org-unit", params=query, headers=headers).json()["org-units"]
-    assert [u["authorised_project_id"] for u in listed] == ["000001"]
+    assert [u["authorized_group_id"] for u in listed] == ["000001"]
 
     response = client.put(
         f"/org-unit/{unit['id']}", params=query, headers=headers, json=body
     )
-    assert response.json()["org-unit"]["authorised_project_id"] is None
+    assert response.json()["org-unit"]["authorized_group_id"] is None
 
     response = client.post(
         "/org-unit",
         params=query,
         headers=headers,
-        json={**body, "authorised_project_id": "000002"},
+        json={**body, "authorized_group_id": "000002"},
     )
-    assert response.json()["org-unit"]["authorised_project_id"] == "000002"
+    assert response.json()["org-unit"]["authorized_group_id"] == "000002"
 
 
-def test_nbs_list_contains_authorised_project_id(database_session, data, client):
+def test_nbs_list_contains_authorized_group_id(database_session, data, client):
     nbs = database_session.get(NBS, data["nbs_01"])
-    nbs.authorised_project_id = "000001"
+    nbs.authorized_group_id = "000001"
     database_session.add(nbs)
     database_session.commit()
 
     response = client.get("/nbs", headers=multi_nbs_headers({"01": ["01"]}))
 
     assert response.status_code == 200
-    assert [n["authorised_project_id"] for n in response.json()["nbs"]] == ["000001"]
+    assert [n["authorized_group_id"] for n in response.json()["nbs"]] == ["000001"]
 
 
 def test_create_rejects_blank_name(client, data, headers):
@@ -407,10 +407,10 @@ def test_failed_subtree_deletion_rolls_back_everything(
         {"name": "x" * 256, "short_code": "O"},
         {"name": "Org", "short_code": "x" * 65},
         {"name": "Org", "short_code": "O", "parent_id": 0},
-        {"name": "Org", "short_code": "O", "authorised_project_id": ""},
-        {"name": "Org", "short_code": "O", "authorised_project_id": "abc"},
-        {"name": "Org", "short_code": "O", "authorised_project_id": "00001"},
-        {"name": "Org", "short_code": "O", "authorised_project_id": "0000001"},
+        {"name": "Org", "short_code": "O", "authorized_group_id": ""},
+        {"name": "Org", "short_code": "O", "authorized_group_id": "abc"},
+        {"name": "Org", "short_code": "O", "authorized_group_id": "00001"},
+        {"name": "Org", "short_code": "O", "authorized_group_id": "0000001"},
     ],
 )
 def test_create_rejects_invalid_fields(client, data, headers, payload):
