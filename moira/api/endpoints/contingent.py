@@ -237,6 +237,9 @@ def delete_contingent(
     nbs_contingent_repository: Annotated[
         NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
     ],
+    research_unit_repository: Annotated[
+        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+    ],
     validation_service: Annotated[
         ValidationService[ContingentValidation],
         Depends(Provide[Container.contingent_unit_validator]),
@@ -251,6 +254,9 @@ def delete_contingent(
     ],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
+    ],
+    unit_access_service: Annotated[
+        UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
     nbs_contingent_id: Annotated[int, Query(gt=0)],
@@ -269,6 +275,16 @@ def delete_contingent(
         or nbs_contingent.betreiberstandort_id not in betreiberstandort_ids
     ):
         raise HTTPException(status_code=404, detail="NBSContingent not found")
+
+    unit_access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
+    if not unit_access.allows_contingent(
+        org_unit_id=org_unit_id,
+        research_unit_parent_id=_research_unit_parent_id(
+            research_unit_id, research_unit_repository
+        ),
+    ):
+        # same message as ContingentUnitValidator, so the units stay hidden
+        raise ValidationError("Unit does not belong to this NBS")
 
     now = as_utc(clock())
     validation_service.validate(
