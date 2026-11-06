@@ -1,8 +1,5 @@
 from datetime import timedelta
 
-import jwt
-
-from moira.services.jwt.pyjwt import ALGORITHM
 from tests.services.jwt.helper import (
     _create_jwt,
     _get_me,
@@ -13,7 +10,6 @@ from tests.services.jwt.helper import (
     create_jwt,
     decode_jwt,
 )
-from tests.services.settings.helper import TEST_SECRET
 
 
 def test_me_returns_user(client):
