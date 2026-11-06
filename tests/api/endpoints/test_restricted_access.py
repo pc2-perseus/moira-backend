@@ -151,6 +151,11 @@ def test_project_id_of_the_nbs_opens_all_units(client, database_session, data, t
     assert research_unit_ids(client, data, headers) == {100, 101, 102, 103, 104}
 
 
+@pytest.mark.parametrize("path", ["/org-unit/10", "/research-unit/100"])
+def test_direct_unit_reads_require_authentication(client, tree, path):
+    assert client.get(path).status_code == 401
+
+
 def test_research_units_of_org_unit(client, data, tree):
     headers = restricted({"01": ["111111"]})
     params = {"nbs_id": data["nbs_01"]}

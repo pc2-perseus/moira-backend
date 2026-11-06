@@ -14,7 +14,6 @@ from moira.schemas import (
     UnitAccess,
 )
 from moira.services import (
-    NBSAccessService,
     Security,
     UnitAccessService,
     ValidationService,
@@ -60,15 +59,17 @@ def get_research_unit(
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
     security: Annotated[Security, Depends(Provide[Container.security])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
+    unit_access_service: Annotated[
+        UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
 ) -> ResearchUnitResponse:
     user = security.get_user()
     unit = research_unit_repository.find(id=id)
     if unit is None:
         raise NotFoundError("Research unit not found")
-    nbs_access_service.get_access(user=user, nbs_id=unit.nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=unit.nbs_id)
+    if not access.allows_research_unit(unit.parent_id):
+        raise NotFoundError("Research unit not found")
 
     return ResearchUnitResponse.model_validate({"research_unit": unit})
 
