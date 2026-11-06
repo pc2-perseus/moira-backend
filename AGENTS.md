@@ -28,7 +28,7 @@ Plain SQL files in `db/migrations/`, run by `dbmate`:
 
 ## Gotchas
 
-- New setting: add it in `services/settings/base.py`, `services/settings/pydantic.py`, `.env.dist` and `tests/services/settings/helper.py`
+- New setting: add the field in `services/settings/pydantic.py`; `tests/services/settings/test_settings_sync.py` names every other place that is missing
 - Audit log: changes to `OrgUnit`, `ResearchUnit`, `NBSContingent` and `Contingent` must go through the ORM; bulk statements (`session.exec(update(...))`) bypass the audit events
 - Tests share one module-level container (`tests/conftest.py`): shut down new `Resource` providers in the `container` fixture teardown
 - Response keys use hyphens (`org-unit`, `research-units`) via `serialization_alias`
