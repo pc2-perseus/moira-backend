@@ -10,8 +10,8 @@ SESSION_MAX_SECONDS = 28800
 
 
 class StaticSettingsService(SettingsService):
-    def __init__(self, *, values: Mapping[str, str | int] | None = None):
-        self._values: dict[str, str | int] = {
+    def __init__(self, *, values: Mapping[str, str | int | bool] | None = None):
+        self._values: dict[str, str | int | bool] = {
             "JWT_SECRET_KEY": TEST_SECRET,
             "JWT_LIFETIME_SECONDS": JWT_LIFETIME_SECONDS,
             "SESSION_MAX_SECONDS": SESSION_MAX_SECONDS,
@@ -24,7 +24,11 @@ class StaticSettingsService(SettingsService):
             "FRONTEND_URL": "http://localhost:5173/",
             "DATABASE_URL": "sqlite:var/database.db",
             "AUDIT_LOG_PATH": "var/audit.log",
+            "UNIT_DELETION_ENABLED": True,
         } | dict(values or {})
 
-    def get(self, env: str) -> str | int:
+    def get(self, env: str) -> str | int | bool:
         return self._values[env]
+
+    def set(self, env: str, value: str | int | bool) -> None:
+        self._values[env] = value

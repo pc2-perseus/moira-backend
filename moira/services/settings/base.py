@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import Literal, overload
 
+type BooleanSetting = Literal["UNIT_DELETION_ENABLED"]
 type IntegerSetting = Literal[
     "JWT_LIFETIME_SECONDS", "SESSION_MAX_SECONDS", "SERVICE_TOKEN_LIFETIME_DAYS"
 ]
@@ -19,14 +20,17 @@ type StringSetting = Literal[
 
 class SettingsService(ABC):
     @overload
+    def get(self, env: BooleanSetting) -> bool: ...
+
+    @overload
     def get(self, env: IntegerSetting) -> int: ...
 
     @overload
     def get(self, env: StringSetting) -> str: ...
 
     @overload
-    def get(self, env: str) -> str | int: ...
+    def get(self, env: str) -> str | int | bool: ...
 
     @abstractmethod
-    def get(self, env: str) -> str | int:
+    def get(self, env: str) -> str | int | bool:
         """Return a validated value by uppercase environment name, or raise KeyError."""

@@ -203,3 +203,19 @@ def test_non_positive_path_id_is_rejected(client, data, headers, method):
         "/research-unit/0", params={"nbs_id": data["nbs_01"]}, headers=headers, **kwargs
     )
     assert response.status_code == 422
+
+
+@pytest.mark.usefixtures("deletion_disabled")
+@pytest.mark.parametrize("unit_id", [100, 99999])
+def test_research_unit_deletion_can_be_disabled(
+    client, database_session, data, headers, tree, audit_lines, unit_id
+):
+    response = client.delete(
+        f"/research-unit/{unit_id}",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+    )
+    assert response.status_code == 403
+    database_session.expire_all()
+    assert len(database_session.exec(select(ResearchUnit)).all()) == 4
+    assert audit_lines() == []
