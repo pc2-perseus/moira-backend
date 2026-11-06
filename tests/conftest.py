@@ -10,7 +10,6 @@ from sqlmodel import Session
 from moira.container import Container
 from moira.db.database import Database, sqlalchemy_url
 from moira.models import NBS, BetreiberStandort, NBSToBetreiberStandort
-from moira.services import SettingsService
 from tests import PROJECT_ROOT
 from tests.services.settings.helper import StaticSettingsService
 
@@ -50,13 +49,19 @@ def dbmate():
 
 
 @pytest.fixture
-def settings(tmp_path) -> SettingsService:
+def settings(tmp_path) -> StaticSettingsService:
     return StaticSettingsService(
         values={
             "DATABASE_URL": f"sqlite:{quote(str(tmp_path / 'database.db'), safe='/')}",
             "AUDIT_LOG_PATH": str(tmp_path / "audit.log"),
         }
     )
+
+
+@pytest.fixture
+def deletion_disabled(settings: StaticSettingsService) -> None:
+    """Switch off UNIT_DELETION_ENABLED; the routes read it on every request."""
+    settings.set("UNIT_DELETION_ENABLED", False)
 
 
 @pytest.fixture

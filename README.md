@@ -353,6 +353,7 @@ from the RegApp documentation and has not been confirmed against
 | `FRONTEND_URL`           | `<frontend>`                                                                                       |
 | `JWT_SECRET_KEY`         | random secret with at least 32 bytes                                                               |
 | `DATABASE_URL`           | dbmate-style SQLite URL, e.g. `sqlite:var/database.db`; persist `/app/var` with a volume in Docker |
+| `UNIT_DELETION_ENABLED`  | `true` allows deleting org units and research units; default `false`, keep it off in production    |
 
 The backend sets its cookies with the `Secure` flag, so backend and frontend
 must be served over HTTPS.

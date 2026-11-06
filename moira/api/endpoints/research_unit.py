@@ -4,7 +4,7 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from moira.container import Container
-from moira.core.exceptions import NotFoundError, ValidationError
+from moira.core.exceptions import ForbiddenError, NotFoundError, ValidationError
 from moira.models import ResearchUnit
 from moira.repositories.research_unit import ResearchUnitRepository
 from moira.schemas import (
@@ -15,6 +15,7 @@ from moira.schemas import (
 )
 from moira.services import (
     Security,
+    SettingsService,
     UnitAccessService,
     ValidationService,
 )
@@ -109,6 +110,7 @@ def create_research_unit(
 @inject
 def delete_research_unit(
     id: Annotated[int, Path(gt=0)],
+    settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
@@ -118,6 +120,8 @@ def delete_research_unit(
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> Response:
+    if not settings.get(env="UNIT_DELETION_ENABLED"):
+        raise ForbiddenError("Deleting units is disabled")
     access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
     stored = research_unit_repository.find(id=id)
 

@@ -5,7 +5,7 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from moira.services import SettingsService
-from moira.services.settings import IntegerSetting, StringSetting
+from moira.services.settings import BooleanSetting, IntegerSetting, StringSetting
 
 
 class _Settings(BaseSettings):
@@ -23,6 +23,7 @@ class _Settings(BaseSettings):
     frontend_url: str = "http://localhost:5173/"
     database_url: str = "sqlite:var/database.db"
     audit_log_path: str = "var/audit.log"
+    unit_deletion_enabled: bool = False
 
     @field_validator("jwt_secret_key")
     @classmethod
@@ -37,15 +38,18 @@ class PydanticSettingsService(SettingsService):
         self.settings = _Settings(_env_file=env_file)
 
     @overload
+    def get(self, env: BooleanSetting) -> bool: ...
+
+    @overload
     def get(self, env: IntegerSetting) -> int: ...
 
     @overload
     def get(self, env: StringSetting) -> str: ...
 
     @overload
-    def get(self, env: str) -> str | int: ...
+    def get(self, env: str) -> str | int | bool: ...
 
-    def get(self, env: str) -> str | int:
+    def get(self, env: str) -> str | int | bool:
         field = env.lower()
         if field not in type(self.settings).model_fields:
             raise KeyError(env)
