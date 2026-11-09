@@ -11,6 +11,7 @@ from moira.schemas import (
     ResearchUnitRequestModel,
     ResearchUnitResponse,
     ResearchUnitsResponse,
+    ResearchUnitUpdateModel,
     UnitAccess,
     User,
 )
@@ -19,7 +20,7 @@ from moira.services import (
     UnitAccessService,
     ValidationService,
 )
-from moira.services.validation import ParentValidation
+from moira.services.validation import ParentValidation, UnitShortCodeValidation
 
 router = APIRouter(prefix="/research-unit", tags=["Research Unit"])
 
@@ -85,6 +86,10 @@ def create_research_unit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
+    short_code_validator: Annotated[
+        ValidationService[UnitShortCodeValidation],
+        Depends(Provide[Container.unit_short_code_validator]),
+    ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
@@ -95,6 +100,11 @@ def create_research_unit(
     _check_parent_allowed(access, research_unit.parent_id)
     validation_service.validate(
         value=ParentValidation(parent_id=research_unit.parent_id, nbs_id=access.nbs_id)
+    )
+    short_code_validator.validate(
+        value=UnitShortCodeValidation(
+            nbs_id=access.nbs_id, short_code=research_unit.short_code
+        )
     )
     saved = research_unit_repository.save(
         entity=ResearchUnit.model_validate(
@@ -140,7 +150,7 @@ def delete_research_unit(
 @inject
 def update_research_unit(
     id: Annotated[int, Path(gt=0)],
-    research_unit: ResearchUnitRequestModel,
+    research_unit: ResearchUnitUpdateModel,
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],

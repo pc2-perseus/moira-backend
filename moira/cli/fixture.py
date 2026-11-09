@@ -66,26 +66,26 @@ def load_fixtures(session: Session) -> None:
 
     # org units
     si_fak = _get_or_create_org_unit(
-        session=session, nbs=nbs_siegen, name="Fakultät IV", short_code="FAK-IV"
+        session=session, nbs=nbs_siegen, name="Fakultät IV", short_code="fakiv"
     )
     si_inst = _get_or_create_org_unit(
         session=session,
         nbs=nbs_siegen,
         name="Institut für Informatik",
-        short_code="INF",
+        short_code="inf",
         parent=si_fak,
     )
     ms_fb = _get_or_create_org_unit(
         session=session,
         nbs=nbs_muenster,
         name="Fachbereich Physik",
-        short_code="FB-PHYS",
+        short_code="fbphys",
     )
     ms_inst = _get_or_create_org_unit(
         session=session,
         nbs=nbs_muenster,
         name="Institut für Theoretische Physik",
-        short_code="ITP",
+        short_code="itp",
         parent=ms_fb,
     )
 
@@ -94,21 +94,21 @@ def load_fixtures(session: Session) -> None:
         session=session,
         nbs=nbs_siegen,
         name="AC-SI-Computational-Sensing",
-        short_code="AC-SI-CS",
+        short_code="acsics",
         parent=si_inst,
     )
     ru_sim = _get_or_create_research_unit(
         session=session,
         nbs=nbs_siegen,
         name="AC-SI-Simulation",
-        short_code="AC-SI-SIM",
+        short_code="acsisim",
         parent=si_fak,
     )
     ru_lattice = _get_or_create_research_unit(
         session=session,
         nbs=nbs_muenster,
         name="MS-Lattice-QCD",
-        short_code="MS-LQCD",
+        short_code="mslqcd",
         parent=ms_inst,
     )
 

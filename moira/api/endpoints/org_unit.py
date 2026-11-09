@@ -12,6 +12,7 @@ from moira.schemas import (
     OrgUnitRequestModel,
     OrgUnitResponse,
     OrgUnitsResponse,
+    OrgUnitUpdateModel,
     ResearchUnitsResponse,
     UnitAccess,
     User,
@@ -21,7 +22,7 @@ from moira.services import (
     UnitAccessService,
     ValidationService,
 )
-from moira.services.validation import ParentValidation
+from moira.services.validation import ParentValidation, UnitShortCodeValidation
 
 router = APIRouter(prefix="/org-unit", tags=["Org Unit"])
 
@@ -121,6 +122,10 @@ def create_orgunit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
+    short_code_validator: Annotated[
+        ValidationService[UnitShortCodeValidation],
+        Depends(Provide[Container.unit_short_code_validator]),
+    ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
@@ -131,6 +136,11 @@ def create_orgunit(
     _check_parent_allowed(access, org_unit.parent_id)
     validation_service.validate(
         value=ParentValidation(parent_id=org_unit.parent_id, nbs_id=access.nbs_id)
+    )
+    short_code_validator.validate(
+        value=UnitShortCodeValidation(
+            nbs_id=access.nbs_id, short_code=org_unit.short_code
+        )
     )
     saved = org_unit_repository.save(
         entity=OrgUnit.model_validate(org_unit, update={"nbs_id": access.nbs_id})
@@ -173,7 +183,7 @@ def delete_org_unit(
 @inject
 def update_org_unit(
     id: Annotated[int, Path(gt=0)],
-    org_unit: OrgUnitRequestModel,
+    org_unit: OrgUnitUpdateModel,
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],

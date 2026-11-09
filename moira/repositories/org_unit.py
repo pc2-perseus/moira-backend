@@ -15,6 +15,7 @@ class OrgUnitRepository(Repository[OrgUnit]):
         *,
         nbs_id: int | None = None,
         ids: Collection[int] | None = None,
+        short_code: str | None = None,
     ) -> list[OrgUnit]:
         statement = select(OrgUnit)
 
@@ -22,6 +23,8 @@ class OrgUnitRepository(Repository[OrgUnit]):
             statement = statement.where(OrgUnit.nbs_id == nbs_id)
         if ids is not None:
             statement = statement.where(col(OrgUnit.id).in_(ids))
+        if short_code is not None:
+            statement = statement.where(OrgUnit.short_code == short_code)
 
         return list(self.session.exec(statement).all())
 

@@ -90,6 +90,10 @@ from moira.services.validation.resource import (
     ResourceShortCodeValidator,
     ResourceValidation,
 )
+from moira.services.validation.short_code import (
+    UnitShortCodeValidation,
+    UnitShortCodeValidator,
+)
 
 
 class Container(DeclarativeContainer):
@@ -202,6 +206,18 @@ class Container(DeclarativeContainer):
             Factory(ParentScopeValidator, repository=org_unit_repository),
             Factory(ParentCycleValidator, repository=org_unit_repository),
         ),
+    )
+    unit_short_code_validator: Provider[ValidationService[UnitShortCodeValidation]] = (
+        Factory(
+            CompositeValidationService,
+            validators=List(
+                Factory(
+                    UnitShortCodeValidator,
+                    org_unit_repository=org_unit_repository,
+                    research_unit_repository=research_unit_repository,
+                ),
+            ),
+        )
     )
     resource_access_service: Provider[ResourceAccessService] = Factory(
         RepositoryResourceAccessService,

@@ -230,7 +230,7 @@ def test_non_positive_path_id_is_rejected(client, data, method, path):
 
 
 def distribute(database_session, data, nbs_contingent_id):
-    org = OrgUnit(name="A", short_code="A", nbs_id=data["nbs_01"])
+    org = OrgUnit(name="A", short_code="a", nbs_id=data["nbs_01"])
     database_session.add(org)
     database_session.commit()
     database_session.add(

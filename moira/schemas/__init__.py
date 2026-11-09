@@ -18,10 +18,12 @@ from .org_unit import OrgUnitRead as OrgUnitRead
 from .org_unit import OrgUnitRequestModel as OrgUnitRequestModel
 from .org_unit import OrgUnitResponse as OrgUnitResponse
 from .org_unit import OrgUnitsResponse as OrgUnitsResponse
+from .org_unit import OrgUnitUpdateModel as OrgUnitUpdateModel
 from .research_unit import ResearchUnitRead as ResearchUnitRead
 from .research_unit import ResearchUnitRequestModel as ResearchUnitRequestModel
 from .research_unit import ResearchUnitResponse as ResearchUnitResponse
 from .research_unit import ResearchUnitsResponse as ResearchUnitsResponse
+from .research_unit import ResearchUnitUpdateModel as ResearchUnitUpdateModel
 from .resource import ResourceRead as ResourceRead
 from .resource import ResourceRequestModel as ResourceRequestModel
 from .resource import ResourceResponse as ResourceResponse

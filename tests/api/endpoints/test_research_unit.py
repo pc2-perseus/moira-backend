@@ -34,7 +34,8 @@ def tree(database_session, data):
             OrgUnit(
                 id=id,
                 name=f"Org {id}",
-                short_code=f"O{id}",
+                short_code="o"
+                + str(id).translate(str.maketrans("0123456789", "abcdefghij")),
                 nbs_id=data[f"nbs_{nbs}"],
                 parent_id=parent,
             )
@@ -50,7 +51,8 @@ def tree(database_session, data):
             ResearchUnit(
                 id=id,
                 name=f"Research {id}",
-                short_code=f"R{id}",
+                short_code="r"
+                + str(id).translate(str.maketrans("0123456789", "abcdefghij")),
                 nbs_id=data[f"nbs_{nbs}"],
                 parent_id=parent,
             )
@@ -68,13 +70,13 @@ def tree(database_session, data):
 
 @pytest.mark.parametrize("parent", [None, 10])
 def test_create_and_update_units(client, data, headers, tree, parent):
-    body = {"name": "  New unit  ", "short_code": "  NEW  ", "parent_id": parent}
+    body = {"name": "  New unit  ", "short_code": "  new  ", "parent_id": parent}
     query = {"nbs_id": data["nbs_01"]}
     response = client.post("/research-unit", params=query, headers=headers, json=body)
     assert response.status_code == 200
     unit = response.json()["research-unit"]
     assert unit["name"] == "New unit"
-    assert unit["short_code"] == "NEW"
+    assert unit["short_code"] == "new"
     assert unit["parent_id"] == parent
     assert unit["nbs_id"] == data["nbs_01"]
 
@@ -82,7 +84,7 @@ def test_create_and_update_units(client, data, headers, tree, parent):
         f"/research-unit/{unit['id']}",
         params=query,
         headers=headers,
-        json={**body, "name": " Updated "},
+        json={"name": "Updated", "parent_id": parent},
     )
     assert response.status_code == 200
     updated = response.json()["research-unit"]
@@ -96,14 +98,17 @@ def test_create_and_update_units(client, data, headers, tree, parent):
     assert detail.json()["research-unit"] == updated
 
 
-def test_update_rejects_blank_short_code(client, data, headers, tree):
+def test_update_rejects_short_code(client, data, headers, tree):
+    query = {"nbs_id": data["nbs_01"]}
+    before = client.get("/research-unit/100", headers=headers).json()
     response = client.put(
         "/research-unit/100",
-        params={"nbs_id": data["nbs_01"]},
+        params=query,
         headers=headers,
-        json={"name": "Valid", "short_code": " \t "},
+        json={"name": "Valid", "short_code": "changed"},
     )
     assert response.status_code == 422
+    assert client.get("/research-unit/100", headers=headers).json() == before
 
 
 def test_reject_research_unit_as_parent(client, data, headers, tree):
@@ -111,7 +116,7 @@ def test_reject_research_unit_as_parent(client, data, headers, tree):
         "/research-unit",
         params={"nbs_id": data["nbs_01"]},
         headers=headers,
-        json={"name": "Unit", "short_code": "U", "parent_id": 102},
+        json={"name": "Unit", "short_code": "u", "parent_id": 102},
     )
     assert response.status_code == 422
 
@@ -122,7 +127,7 @@ def test_research_deletion_cleans_links_and_preserves_parent(
     resource = Resource(
         betreiberstandort_id=data["bs_01"],
         name="CPU",
-        short_code="CPU",
+        short_code="cpu",
         unit="h",
         unit_factor=1,
         type=ResourceType.CUMULATIVE,
@@ -181,9 +186,12 @@ def test_research_deletion_cleans_links_and_preserves_parent(
 @pytest.mark.parametrize(
     "payload",
     [
-        {"name": "x" * 256, "short_code": "R"},
-        {"name": "Research", "short_code": "x" * 65},
-        {"name": "Research", "short_code": "R", "parent_id": 0},
+        {"name": "x" * 256, "short_code": "r"},
+        {"name": "Research", "short_code": "x" * 11},
+        {"name": "Research", "short_code": "Res"},
+        {"name": "Research", "short_code": "a-b"},
+        {"name": "Research", "short_code": "a1"},
+        {"name": "Research", "short_code": "r", "parent_id": 0},
     ],
 )
 def test_create_rejects_invalid_fields(client, data, headers, payload):
@@ -198,7 +206,7 @@ def test_create_rejects_invalid_fields(client, data, headers, payload):
 
 @pytest.mark.parametrize("method", ["put", "delete"])
 def test_non_positive_path_id_is_rejected(client, data, headers, method):
-    kwargs = {"json": {"name": "R", "short_code": "R"}} if method == "put" else {}
+    kwargs = {"json": {"name": "R"}} if method == "put" else {}
     response = getattr(client, method)(
         "/research-unit/0", params={"nbs_id": data["nbs_01"]}, headers=headers, **kwargs
     )
