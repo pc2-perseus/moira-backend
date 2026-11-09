@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from moira.schemas import User
 from tests.services.jwt.helper import (
     _create_jwt,
     _get_me,
@@ -25,6 +26,28 @@ def test_me_returns_user(client):
             "betreiberstandort": None,
         }
     }
+
+
+def test_current_user_can_be_injected_without_credentials(client, container):
+    user = User(name="Injected user", email="injected@example.com", nbs_access={})
+    with container.current_user.override(user):
+        response = client.get("/security/me")
+
+    assert response.status_code == 200
+    assert response.json() == {"user": user.model_dump(mode="json")}
+    assert client.get("/security/me").status_code == 401
+
+
+def test_current_user_is_isolated_between_requests(client):
+    for name in ("First user", "Second user"):
+        token = create_jwt(sub=name, name=name, email="user@example.com", nbs_access={})
+        response = client.get(
+            "/security/me", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200
+        assert response.json()["user"]["name"] == name
+
+    assert client.get("/security/me").status_code == 401
 
 
 def test_me_does_not_renew_fresh_token(client):

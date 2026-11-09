@@ -23,7 +23,6 @@ from moira.services import (
     ContingentValueService,
     NBSAccessService,
     ResourceAccessService,
-    Security,
     UnitAccessService,
     ValidationService,
 )
@@ -88,7 +87,7 @@ def get_contingents(
     value_service: Annotated[
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -99,7 +98,6 @@ def get_contingents(
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
     nbs_contingent_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> ContingentsResponse:
-    user = security.get_user()
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
         user=user, nbs_id=nbs_id
     )
@@ -124,7 +122,7 @@ def get_contingent(
     value_service: Annotated[
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -133,7 +131,6 @@ def get_contingent(
     ],
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> ContingentResponse:
-    user = security.get_user()
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
         user=user, nbs_id=nbs_id
     )
@@ -173,7 +170,7 @@ def create_contingent(
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
     ],
     clock: Annotated[Callable[[], datetime], Depends(Provide[Container.clock])],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],
@@ -185,7 +182,6 @@ def create_contingent(
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ContingentResponse:
-    user = security.get_user()
     # only NBS may change contingents; a Betreiberstandort has no NBS access
     nbs_access = nbs_access_service.get_access(user=user, nbs_id=nbs_id)
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
@@ -248,7 +244,7 @@ def delete_contingent(
         ContingentPhaseService, Depends(Provide[Container.contingent_phase_service])
     ],
     clock: Annotated[Callable[[], datetime], Depends(Provide[Container.clock])],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],
@@ -263,7 +259,6 @@ def delete_contingent(
     org_unit_id: Annotated[int | None, Query(gt=0)] = None,
     research_unit_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> Response:
-    user = security.get_user()
     nbs_access = nbs_access_service.get_access(user=user, nbs_id=nbs_id)
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
         user=user, nbs_id=nbs_access.nbs_id

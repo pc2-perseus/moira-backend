@@ -10,8 +10,9 @@ from moira.schemas import (
     NBSAuthorizedGroupIdRequestModel,
     NBSListResponse,
     NBSResponse,
+    User,
 )
-from moira.services import NBSAccessService, Security
+from moira.services import NBSAccessService
 
 router = APIRouter(prefix="/nbs", tags=["NBS"])
 
@@ -22,10 +23,8 @@ def get(
     nbs_repository: Annotated[
         NBSRepository, Depends(Provide[Container.nbs_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
 ) -> NBSListResponse:
-    user = security.get_user()
-
     # a Betreiberstandort sees all NBS assigned to it, an NBS only its own
     if user.betreiberstandort is not None:
         nbs = nbs_repository.find_by(betreiberstandort_code=user.betreiberstandort)
@@ -42,9 +41,8 @@ def get_nbs(
     nbs_repository: Annotated[
         NBSRepository, Depends(Provide[Container.nbs_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
 ) -> NBSResponse:
-    user = security.get_user()
     nbs = nbs_repository.find(id=id)
     if nbs is None:
         raise NotFoundError("NBS not found")
@@ -68,13 +66,13 @@ def set_authorized_group_id(
     nbs_repository: Annotated[
         NBSRepository, Depends(Provide[Container.nbs_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],
 ) -> NBSResponse:
     # raises 404 for an unknown NBS and 403 without a grant for it
-    nbs_access = nbs_access_service.get_access(user=security.get_user(), nbs_id=id)
+    nbs_access = nbs_access_service.get_access(user=user, nbs_id=id)
     # PIs and PCs are restricted to the subtrees of their authorized groups.
     if nbs_access.authorized_group_ids is not None:
         raise ForbiddenError("Restricted users may not change the NBS")

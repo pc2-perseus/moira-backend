@@ -12,11 +12,10 @@ from moira.api.cookie import (
     set_jwt_cookie,
 )
 from moira.container import Container
-from moira.schemas import UserResponse
+from moira.schemas import User, UserResponse
 from moira.services import (
     JWTService,
     LoginService,
-    Security,
     SettingsService,
 )
 
@@ -75,9 +74,8 @@ def login_callback(
 @router.get("/me")
 @inject
 def me(
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
 ) -> UserResponse:
-    user = security.get_user()
     return UserResponse(user=user)
 
 

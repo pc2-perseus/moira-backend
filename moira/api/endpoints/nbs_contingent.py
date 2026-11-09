@@ -10,8 +10,9 @@ from moira.schemas import (
     NBSContingentRequestModel,
     NBSContingentResponse,
     NBSContingentsResponse,
+    User,
 )
-from moira.services import ResourceAccessService, Security, ValidationService
+from moira.services import ResourceAccessService, ValidationService
 from moira.services.validation.nbs_contingent import NBSContingentValidation
 
 router = APIRouter(prefix="/nbs-contingent", tags=["NBSContingent"])
@@ -23,7 +24,7 @@ def get_nbs_contingents(
     nbs_contingent_repository: Annotated[
         NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -31,7 +32,7 @@ def get_nbs_contingents(
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> NBSContingentsResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
-        user=security.get_user(), nbs_id=nbs_id
+        user=user, nbs_id=nbs_id
     )
 
     return NBSContingentsResponse.model_validate(
@@ -50,14 +51,14 @@ def get_nbs_contingent(
     nbs_contingent_repository: Annotated[
         NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> NBSContingentResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
-        user=security.get_user(), nbs_id=nbs_id
+        user=user, nbs_id=nbs_id
     )
     nbs_contingent = nbs_contingent_repository.find(id=id)
     if (
@@ -80,13 +81,13 @@ def create_nbs_contingent(
         ValidationService[NBSContingentValidation],
         Depends(Provide[Container.nbs_contingent_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
 ) -> NBSContingentResponse:
     betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
-        user=security.get_user()
+        user=user
     )
     validation_service.validate(
         value=NBSContingentValidation(
@@ -115,13 +116,13 @@ def update_nbs_contingent(
         ValidationService[NBSContingentValidation],
         Depends(Provide[Container.nbs_contingent_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
 ) -> NBSContingentResponse:
     betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
-        user=security.get_user()
+        user=user
     )
     stored = nbs_contingent_repository.find(id=id)
     if stored is None or stored.betreiberstandort_id != betreiberstandort_id:

@@ -14,9 +14,9 @@ from moira.schemas import (
     OrgUnitsResponse,
     ResearchUnitsResponse,
     UnitAccess,
+    User,
 )
 from moira.services import (
-    Security,
     SettingsService,
     UnitAccessService,
     ValidationService,
@@ -38,13 +38,13 @@ def get_org_units_for_nbs_of_user(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> OrgUnitsResponse:
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
 
     return OrgUnitsResponse.model_validate(
         {
@@ -62,12 +62,11 @@ def get_org_unit(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
 ) -> OrgUnitResponse:
-    user = security.get_user()
     unit = org_unit_repository.find(id=id)
     if unit is None:
         raise HTTPException(status_code=404, detail="Org unit not found")
@@ -88,13 +87,13 @@ def get_research_units_for_org_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitsResponse:
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     org_unit = org_unit_repository.find(id=id)
     if (
         org_unit is None
@@ -122,13 +121,13 @@ def create_orgunit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> OrgUnitResponse:
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     _check_parent_allowed(access, org_unit.parent_id)
     validation_service.validate(
         value=ParentValidation(parent_id=org_unit.parent_id, nbs_id=access.nbs_id)
@@ -147,7 +146,7 @@ def delete_org_unit(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -155,7 +154,7 @@ def delete_org_unit(
 ) -> Response:
     if not settings.get(env="UNIT_DELETION_ENABLED"):
         raise ForbiddenError("Deleting units is disabled")
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     stored = org_unit_repository.find(id=id)
 
     if (
@@ -182,13 +181,13 @@ def update_org_unit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> OrgUnitResponse:
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     stored = org_unit_repository.find(id=id)
     if (
         stored is None

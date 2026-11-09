@@ -30,6 +30,7 @@ from moira.repositories.research_unit_to_betreiberstandort import (
     ResearchUnitToBetreiberStandortRepository,
 )
 from moira.repositories.resource import ResourceRepository
+from moira.schemas import User
 from moira.services import (
     AuditLog,
     ContingentPhaseService,
@@ -116,6 +117,9 @@ class Container(DeclarativeContainer):
     security: ContextLocalSingleton[Security] = ContextLocalSingleton(
         JwtSecurity, jwt_service=jwt_service, request=request
     )
+    current_user: Provider[User] = ProviderCallable(
+        lambda security: security.get_user(), security=security
+    )
 
     clock: Provider[Callable[[], datetime]] = Object(utc_now)
     audit_log: Provider[AuditLog] = Resource(
@@ -125,7 +129,7 @@ class Container(DeclarativeContainer):
     audit_trail: Provider[AuditTrail] = Factory(
         AuditTrail,
         log=audit_log,
-        actor=ProviderCallable(actor_name, get_user=security.provided.get_user),
+        actor=ProviderCallable(actor_name, get_user=current_user.provider),
         clock=clock,
     )
     session = ContextLocalResource(

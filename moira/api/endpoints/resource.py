@@ -10,8 +10,9 @@ from moira.schemas import (
     ResourceRequestModel,
     ResourceResponse,
     ResourcesResponse,
+    User,
 )
-from moira.services import ResourceAccessService, Security, ValidationService
+from moira.services import ResourceAccessService, ValidationService
 from moira.services.validation.resource import ResourceValidation
 
 router = APIRouter(prefix="/resource", tags=["Resource"])
@@ -23,7 +24,7 @@ def get_resources(
     resource_repository: Annotated[
         ResourceRepository, Depends(Provide[Container.resource_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -31,7 +32,7 @@ def get_resources(
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> ResourcesResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
-        user=security.get_user(), nbs_id=nbs_id
+        user=user, nbs_id=nbs_id
     )
 
     return ResourcesResponse.model_validate(
@@ -50,14 +51,14 @@ def get_resource(
     resource_repository: Annotated[
         ResourceRepository, Depends(Provide[Container.resource_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> ResourceResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
-        user=security.get_user(), nbs_id=nbs_id
+        user=user, nbs_id=nbs_id
     )
     resource = resource_repository.find(id=id)
     if resource is None or resource.betreiberstandort_id not in betreiberstandort_ids:
@@ -76,13 +77,13 @@ def create_resource(
         ValidationService[ResourceValidation],
         Depends(Provide[Container.resource_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
 ) -> ResourceResponse:
     betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
-        user=security.get_user()
+        user=user
     )
     validation_service.validate(
         value=ResourceValidation(
@@ -109,13 +110,13 @@ def update_resource(
         ValidationService[ResourceValidation],
         Depends(Provide[Container.resource_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
 ) -> ResourceResponse:
     betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
-        user=security.get_user()
+        user=user
     )
     stored = resource_repository.find(id=id)
     if stored is None or stored.betreiberstandort_id != betreiberstandort_id:

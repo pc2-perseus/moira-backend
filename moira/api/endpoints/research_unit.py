@@ -12,9 +12,9 @@ from moira.schemas import (
     ResearchUnitResponse,
     ResearchUnitsResponse,
     UnitAccess,
+    User,
 )
 from moira.services import (
-    Security,
     SettingsService,
     UnitAccessService,
     ValidationService,
@@ -35,13 +35,13 @@ def get_research_units_for_nbs_of_user(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitsResponse:
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
 
     return ResearchUnitsResponse.model_validate(
         {
@@ -59,12 +59,11 @@ def get_research_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
 ) -> ResearchUnitResponse:
-    user = security.get_user()
     unit = research_unit_repository.find(id=id)
     if unit is None:
         raise NotFoundError("Research unit not found")
@@ -86,13 +85,13 @@ def create_research_unit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     _check_parent_allowed(access, research_unit.parent_id)
     validation_service.validate(
         value=ParentValidation(parent_id=research_unit.parent_id, nbs_id=access.nbs_id)
@@ -114,7 +113,7 @@ def delete_research_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -122,7 +121,7 @@ def delete_research_unit(
 ) -> Response:
     if not settings.get(env="UNIT_DELETION_ENABLED"):
         raise ForbiddenError("Deleting units is disabled")
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     stored = research_unit_repository.find(id=id)
 
     if (
@@ -149,13 +148,13 @@ def update_research_unit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
     nbs_id: Annotated[int, Query(gt=0)],
 ) -> ResearchUnitResponse:
-    access = unit_access_service.get_access(user=security.get_user(), nbs_id=nbs_id)
+    access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     stored = research_unit_repository.find(id=id)
     if (
         stored is None

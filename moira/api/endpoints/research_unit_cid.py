@@ -11,11 +11,12 @@ from moira.repositories.research_unit import ResearchUnitRepository
 from moira.repositories.research_unit_to_betreiberstandort import (
     ResearchUnitToBetreiberStandortRepository,
 )
+from moira.schemas import User
 from moira.schemas.research_unit import (
     ResearchUnitCIDRequestModel,
     ResearchUnitCIDResponse,
 )
-from moira.services import NBSAccessService, Security, UnitAccessService
+from moira.services import NBSAccessService, UnitAccessService
 
 router = APIRouter(prefix="/research-unit", tags=["Research Unit"])
 
@@ -37,12 +38,11 @@ def _check_access(
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],
-    security: Annotated[Security, Depends(Provide[Container.security])],
+    user: Annotated[User, Depends(Provide[Container.current_user])],
 ) -> None:
     unit = research_unit_repository.find(id=id)
     if unit is None:
         raise NotFoundError("Research unit not found")
-    user = security.get_user()
     access = unit_access_service.get_access(user=user, nbs_id=unit.nbs_id)
     if not access.allows_research_unit(unit.parent_id):
         raise NotFoundError("Research unit not found")
