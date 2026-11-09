@@ -60,19 +60,19 @@ def setup(database_session, data) -> dict[str, int]:
         start_date=START,
         end_date=END,
     )
-    org_a = OrgUnit(name="A", short_code="A", nbs_id=data["nbs_01"])
-    org_b = OrgUnit(name="B", short_code="B", nbs_id=data["nbs_01"])
-    foreign_org = OrgUnit(name="F", short_code="F", nbs_id=data["nbs_02"])
+    org_a = OrgUnit(name="A", short_code="a", nbs_id=data["nbs_01"])
+    org_b = OrgUnit(name="B", short_code="b", nbs_id=data["nbs_01"])
+    foreign_org = OrgUnit(name="F", short_code="f", nbs_id=data["nbs_02"])
     database_session.add_all(
         [nbs_contingent, other_nbs_contingent, org_a, org_b, foreign_org]
     )
     database_session.commit()
 
     research_r = ResearchUnit(
-        name="R", short_code="R", nbs_id=data["nbs_01"], parent_id=org_a.id
+        name="R", short_code="r", nbs_id=data["nbs_01"], parent_id=org_a.id
     )
     research_s = ResearchUnit(
-        name="S", short_code="S", nbs_id=data["nbs_01"], parent_id=org_a.id
+        name="S", short_code="s", nbs_id=data["nbs_01"], parent_id=org_a.id
     )
     database_session.add_all([research_r, research_s])
     database_session.commit()

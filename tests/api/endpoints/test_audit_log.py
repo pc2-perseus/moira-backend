@@ -18,7 +18,7 @@ def create_org_unit(client, data, name="Physics", parent_id=None):
         "/org-unit",
         params={"nbs_id": data["nbs_01"]},
         headers=NBS_HEADERS,
-        json={"name": name, "short_code": name[:3], "parent_id": parent_id},
+        json={"name": name, "short_code": name[:3].lower(), "parent_id": parent_id},
     )
 
 
@@ -32,7 +32,7 @@ def test_org_unit_lifecycle_is_logged_with_old_and_new_values(
         f"/org-unit/{unit_id}",
         params=params,
         headers=NBS_HEADERS,
-        json={"name": "Chemistry", "short_code": "Phy", "parent_id": None},
+        json={"name": "Chemistry", "short_code": "phy", "parent_id": None},
     )
     client.delete(f"/org-unit/{unit_id}", params=params, headers=NBS_HEADERS)
 
@@ -56,7 +56,7 @@ def test_unchanged_update_is_not_logged(client, data, audit_lines):
         f"/org-unit/{unit_id}",
         params={"nbs_id": data["nbs_01"]},
         headers=NBS_HEADERS,
-        json={"name": "Physics", "short_code": "Phy", "parent_id": None},
+        json={"name": "Physics", "short_code": "phy", "parent_id": None},
     )
 
     assert audit_lines() == before

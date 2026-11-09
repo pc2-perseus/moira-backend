@@ -38,7 +38,8 @@ def tree(database_session, data):
             OrgUnit(
                 id=id,
                 name=f"Org {id}",
-                short_code=f"O{id}",
+                short_code="o"
+                + str(id).translate(str.maketrans("0123456789", "abcdefghij")),
                 nbs_id=data[f"nbs_{nbs}"],
                 parent_id=parent,
             )
@@ -54,7 +55,8 @@ def tree(database_session, data):
             ResearchUnit(
                 id=id,
                 name=f"Research {id}",
-                short_code=f"R{id}",
+                short_code="r"
+                + str(id).translate(str.maketrans("0123456789", "abcdefghij")),
                 nbs_id=data[f"nbs_{nbs}"],
                 parent_id=parent,
             )
@@ -75,7 +77,7 @@ def allocations(database_session, data, tree):
     resource = Resource(
         betreiberstandort_id=data["bs_01"],
         name="CPU",
-        short_code="CPU",
+        short_code="cpu",
         unit="h",
         unit_factor=1,
         type=ResourceType.CUMULATIVE,
@@ -123,11 +125,11 @@ def allocations(database_session, data, tree):
 def test_units_are_limited_to_granted_nbs(database_session, data, client):
     units = []
     for nbs in ("nbs_01", "nbs_02"):
-        org_unit = OrgUnit(name=f"O-{nbs}", short_code="O", nbs_id=data[nbs])
+        org_unit = OrgUnit(name=f"O-{nbs}", short_code="o", nbs_id=data[nbs])
         database_session.add(org_unit)
         database_session.flush()
         research_unit = ResearchUnit(
-            name=f"R-{nbs}", short_code="R", nbs_id=data[nbs], parent_id=org_unit.id
+            name=f"R-{nbs}", short_code="r", nbs_id=data[nbs], parent_id=org_unit.id
         )
         database_session.add(research_unit)
         database_session.flush()
@@ -189,7 +191,7 @@ def test_units_are_limited_to_granted_nbs(database_session, data, client):
 
 
 def test_token_without_nbs_grants_cannot_access_units(database_session, data, client):
-    database_session.add(OrgUnit(name="O", short_code="O", nbs_id=data["nbs_01"]))
+    database_session.add(OrgUnit(name="O", short_code="o", nbs_id=data["nbs_01"]))
     database_session.commit()
 
     token = create_jwt(
@@ -241,13 +243,13 @@ def test_betreiberstandort_lists_all_assigned_nbs(database_session, data, client
 
 @pytest.mark.parametrize("parent", [None, 10])
 def test_create_and_update_units(client, data, headers, tree, parent):
-    body = {"name": "  New unit  ", "short_code": "  NEW  ", "parent_id": parent}
+    body = {"name": "  New unit  ", "short_code": "  new  ", "parent_id": parent}
     query = {"nbs_id": data["nbs_01"]}
     response = client.post("/org-unit", params=query, headers=headers, json=body)
     assert response.status_code == 200
     unit = response.json()["org-unit"]
     assert unit["name"] == "New unit"
-    assert unit["short_code"] == "NEW"
+    assert unit["short_code"] == "new"
     assert unit["parent_id"] == parent
     assert unit["nbs_id"] == data["nbs_01"]
 
@@ -269,7 +271,7 @@ def test_create_and_update_units(client, data, headers, tree, parent):
 
 def test_authorized_group_id_can_be_set_read_and_cleared(client, data, headers):
     query = {"nbs_id": data["nbs_01"]}
-    body = {"name": "Org", "short_code": "O"}
+    body = {"name": "Org", "short_code": "o"}
 
     response = client.post("/org-unit", params=query, headers=headers, json=body)
     assert response.status_code == 200
@@ -318,7 +320,7 @@ def test_create_rejects_blank_name(client, data, headers):
         "/org-unit",
         params={"nbs_id": data["nbs_01"]},
         headers=headers,
-        json={"name": " \t ", "short_code": "V"},
+        json={"name": " \t ", "short_code": "v"},
     )
     assert response.status_code == 422
 
@@ -328,7 +330,7 @@ def test_reject_research_unit_as_parent(client, data, headers, tree):
         "/org-unit",
         params={"nbs_id": data["nbs_01"]},
         headers=headers,
-        json={"name": "Unit", "short_code": "U", "parent_id": 102},
+        json={"name": "Unit", "short_code": "u", "parent_id": 102},
     )
     assert response.status_code == 422
 
@@ -338,7 +340,7 @@ def test_reject_org_cycles(client, data, headers, tree):
         "/org-unit/10",
         params={"nbs_id": data["nbs_01"]},
         headers=headers,
-        json={"name": "Org", "short_code": "O", "parent_id": 12},
+        json={"name": "Org", "short_code": "o", "parent_id": 12},
     )
     assert response.status_code == 422
 
@@ -404,13 +406,16 @@ def test_failed_subtree_deletion_rolls_back_everything(
 @pytest.mark.parametrize(
     "payload",
     [
-        {"name": "x" * 256, "short_code": "O"},
-        {"name": "Org", "short_code": "x" * 65},
-        {"name": "Org", "short_code": "O", "parent_id": 0},
-        {"name": "Org", "short_code": "O", "authorized_group_id": ""},
-        {"name": "Org", "short_code": "O", "authorized_group_id": "abc"},
-        {"name": "Org", "short_code": "O", "authorized_group_id": "00001"},
-        {"name": "Org", "short_code": "O", "authorized_group_id": "0000001"},
+        {"name": "x" * 256, "short_code": "o"},
+        {"name": "Org", "short_code": "x" * 11},
+        {"name": "Org", "short_code": "Org"},
+        {"name": "Org", "short_code": "a-b"},
+        {"name": "Org", "short_code": "a1"},
+        {"name": "Org", "short_code": "o", "parent_id": 0},
+        {"name": "Org", "short_code": "o", "authorized_group_id": ""},
+        {"name": "Org", "short_code": "o", "authorized_group_id": "abc"},
+        {"name": "Org", "short_code": "o", "authorized_group_id": "00001"},
+        {"name": "Org", "short_code": "o", "authorized_group_id": "0000001"},
     ],
 )
 def test_create_rejects_invalid_fields(client, data, headers, payload):
@@ -422,7 +427,7 @@ def test_create_rejects_invalid_fields(client, data, headers, payload):
 
 @pytest.mark.parametrize("method", ["put", "delete"])
 def test_non_positive_path_id_is_rejected(client, data, headers, method):
-    kwargs = {"json": {"name": "Org", "short_code": "O"}} if method == "put" else {}
+    kwargs = {"json": {"name": "Org", "short_code": "o"}} if method == "put" else {}
     response = getattr(client, method)(
         "/org-unit/0", params={"nbs_id": data["nbs_01"]}, headers=headers, **kwargs
     )
@@ -442,3 +447,11 @@ def test_org_unit_deletion_can_be_disabled(
     database_session.expire_all()
     assert len(database_session.exec(select(OrgUnit)).all()) == 5
     assert audit_lines() == []
+
+
+@pytest.mark.parametrize("model", [OrgUnit, ResearchUnit])
+@pytest.mark.parametrize("short_code", ["", "Abc", "a1", "a-b", "x" * 11])
+def test_database_rejects_invalid_short_code(database_session, data, model, short_code):
+    database_session.add(model(name="X", short_code=short_code, nbs_id=data["nbs_01"]))
+    with pytest.raises(IntegrityError):
+        database_session.commit()

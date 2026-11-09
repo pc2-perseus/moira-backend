@@ -60,7 +60,8 @@ def tree(database_session, data):
             OrgUnit(
                 id=id,
                 name=f"Org {id}",
-                short_code=f"O{id}",
+                short_code="o"
+                + str(id).translate(str.maketrans("0123456789", "abcdefghij")),
                 nbs_id=data[f"nbs_{nbs}"],
                 parent_id=parent,
                 authorized_group_id=project,
@@ -72,7 +73,8 @@ def tree(database_session, data):
             ResearchUnit(
                 id=id,
                 name=f"Research {id}",
-                short_code=f"R{id}",
+                short_code="r"
+                + str(id).translate(str.maketrans("0123456789", "abcdefghij")),
                 nbs_id=data["nbs_01"],
                 parent_id=parent,
             )
@@ -180,7 +182,7 @@ def test_root_org_unit_can_be_changed_and_deleted(client, data, tree):
         headers=headers,
         json={
             "name": "Renamed",
-            "short_code": "O10",
+            "short_code": "oten",
             "authorized_group_id": "111111",
         },
     )
@@ -200,7 +202,7 @@ def test_org_unit_outside_subtree_is_not_found(client, data, tree):
         "/org-unit/20",
         params=params,
         headers=headers,
-        json={"name": "X", "short_code": "X"},
+        json={"name": "X", "short_code": "x"},
     )
     assert response.status_code == 404
     assert (
@@ -217,7 +219,7 @@ def test_org_unit_can_only_be_created_inside_the_subtree(client, data, tree):
             "/org-unit",
             params=params,
             headers=headers,
-            json={"name": "New", "short_code": "N", "parent_id": parent_id},
+            json={"name": "New", "short_code": "n", "parent_id": parent_id},
         )
 
     assert create(11).status_code == 200
@@ -233,7 +235,7 @@ def test_org_unit_cannot_be_moved_out_of_the_subtree(client, data, tree):
         "/org-unit/11",
         params=params,
         headers=headers,
-        json={"name": "Org 11", "short_code": "O11", "parent_id": 20},
+        json={"name": "Org 11", "short_code": "oeleven", "parent_id": 20},
     )
     assert response.status_code == 422
 
@@ -243,7 +245,7 @@ def test_org_unit_cannot_be_moved_out_of_the_subtree(client, data, tree):
         "/org-unit/11",
         params=params,
         headers=headers,
-        json={"name": "Kept", "short_code": "O11", "parent_id": 10},
+        json={"name": "Kept", "short_code": "oeleven", "parent_id": 10},
     )
     assert response.status_code == 200
 
@@ -253,7 +255,7 @@ def test_staff_can_still_create_root_org_units(client, data, tree):
         "/org-unit",
         params={"nbs_id": data["nbs_01"]},
         headers=STAFF,
-        json={"name": "Root", "short_code": "R"},
+        json={"name": "Root", "short_code": "r"},
     )
     assert response.status_code == 200
 
@@ -263,7 +265,7 @@ def test_research_unit_changes_are_limited_to_the_subtree(client, data, tree):
     params = {"nbs_id": data["nbs_01"]}
 
     def body(parent_id):
-        return {"name": "R", "short_code": "R", "parent_id": parent_id}
+        return {"name": "R", "short_code": "r", "parent_id": parent_id}
 
     assert (
         client.post(

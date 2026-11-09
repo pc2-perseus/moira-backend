@@ -152,11 +152,11 @@ def scenario(client, alpha_siegen):
             nbs_id=nbs_id,
         )["research-unit"]
 
-    institut = org_unit("Institut Physik", "PHYS")
-    theoretisch = org_unit("Fachbereich Theoretische Physik", "TP", institut)
-    praktisch = org_unit("Fachbereich Praktische Physik", "PP", institut)
-    meier = research_unit("AG Meier", "MEIER", theoretisch)
-    mueller = research_unit("AG Müller", "MUELLER", theoretisch)
+    institut = org_unit("Institut Physik", "phys")
+    theoretisch = org_unit("Fachbereich Theoretische Physik", "tp", institut)
+    praktisch = org_unit("Fachbereich Praktische Physik", "pp", institut)
+    meier = research_unit("AG Meier", "meier", theoretisch)
+    mueller = research_unit("AG Müller", "mueller", theoretisch)
 
     units = {
         "institut": ("org_unit_id", institut),
@@ -319,8 +319,8 @@ def after_change(client, container, scenario):
 
     with container.clock.override(Object(lambda: CHANGE_DAY)):
         for key, name, short_code, parent_key in (
-            ("schneidereith", "AG Schneidereith", "SCHNEIDEREITH", "theoretisch"),
-            ("schmidt", "AG Schmidt", "SCHMIDT", "praktisch"),
+            ("schneidereith", "AG Schneidereith", "schneider", "theoretisch"),
+            ("schmidt", "AG Schmidt", "schmidt", "praktisch"),
         ):
             units[key] = (
                 "research_unit_id",
