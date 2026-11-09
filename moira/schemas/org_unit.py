@@ -23,10 +23,14 @@ class OrgUnitResponse(BaseModel):
     org_unit: OrgUnitRead = Field(serialization_alias="org-unit")
 
 
-class OrgUnitRequestModel(BaseModel):
+class OrgUnitUpdateModel(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     name: str = Field(min_length=1, max_length=255)
-    short_code: UnitShortCode
     authorized_group_id: GroupId | None = None
     parent_id: int | None = Field(default=None, gt=0)
+
+
+class OrgUnitRequestModel(OrgUnitUpdateModel):
+    # set once on creation, immutable afterwards
+    short_code: UnitShortCode

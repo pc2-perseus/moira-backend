@@ -84,7 +84,7 @@ def test_create_and_update_units(client, data, headers, tree, parent):
         f"/research-unit/{unit['id']}",
         params=query,
         headers=headers,
-        json={**body, "name": " Updated "},
+        json={"name": "Updated", "parent_id": parent},
     )
     assert response.status_code == 200
     updated = response.json()["research-unit"]
@@ -98,14 +98,17 @@ def test_create_and_update_units(client, data, headers, tree, parent):
     assert detail.json()["research-unit"] == updated
 
 
-def test_update_rejects_blank_short_code(client, data, headers, tree):
+def test_update_rejects_short_code(client, data, headers, tree):
+    query = {"nbs_id": data["nbs_01"]}
+    before = client.get("/research-unit/100", headers=headers).json()
     response = client.put(
         "/research-unit/100",
-        params={"nbs_id": data["nbs_01"]},
+        params=query,
         headers=headers,
-        json={"name": "Valid", "short_code": " \t "},
+        json={"name": "Valid", "short_code": "changed"},
     )
     assert response.status_code == 422
+    assert client.get("/research-unit/100", headers=headers).json() == before
 
 
 def test_reject_research_unit_as_parent(client, data, headers, tree):
@@ -203,7 +206,7 @@ def test_create_rejects_invalid_fields(client, data, headers, payload):
 
 @pytest.mark.parametrize("method", ["put", "delete"])
 def test_non_positive_path_id_is_rejected(client, data, headers, method):
-    kwargs = {"json": {"name": "R", "short_code": "r"}} if method == "put" else {}
+    kwargs = {"json": {"name": "R"}} if method == "put" else {}
     response = getattr(client, method)(
         "/research-unit/0", params={"nbs_id": data["nbs_01"]}, headers=headers, **kwargs
     )

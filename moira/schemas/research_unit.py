@@ -21,12 +21,16 @@ class ResearchUnitResponse(BaseModel):
     research_unit: ResearchUnitRead = Field(serialization_alias="research-unit")
 
 
-class ResearchUnitRequestModel(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+class ResearchUnitUpdateModel(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     name: str = Field(min_length=1, max_length=255)
-    short_code: UnitShortCode
     parent_id: int | None = Field(default=None, gt=0)
+
+
+class ResearchUnitRequestModel(ResearchUnitUpdateModel):
+    # set once on creation, immutable afterwards
+    short_code: UnitShortCode
 
 
 class ResearchUnitCIDRequestModel(BaseModel):

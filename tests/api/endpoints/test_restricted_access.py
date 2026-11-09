@@ -182,7 +182,6 @@ def test_root_org_unit_can_be_changed_and_deleted(client, data, tree):
         headers=headers,
         json={
             "name": "Renamed",
-            "short_code": "oten",
             "authorized_group_id": "111111",
         },
     )
@@ -202,7 +201,7 @@ def test_org_unit_outside_subtree_is_not_found(client, data, tree):
         "/org-unit/20",
         params=params,
         headers=headers,
-        json={"name": "X", "short_code": "x"},
+        json={"name": "X"},
     )
     assert response.status_code == 404
     assert (
@@ -235,7 +234,7 @@ def test_org_unit_cannot_be_moved_out_of_the_subtree(client, data, tree):
         "/org-unit/11",
         params=params,
         headers=headers,
-        json={"name": "Org 11", "short_code": "oeleven", "parent_id": 20},
+        json={"name": "Org 11", "parent_id": 20},
     )
     assert response.status_code == 422
 
@@ -245,7 +244,7 @@ def test_org_unit_cannot_be_moved_out_of_the_subtree(client, data, tree):
         "/org-unit/11",
         params=params,
         headers=headers,
-        json={"name": "Kept", "short_code": "oeleven", "parent_id": 10},
+        json={"name": "Kept", "parent_id": 10},
     )
     assert response.status_code == 200
 
@@ -265,18 +264,24 @@ def test_research_unit_changes_are_limited_to_the_subtree(client, data, tree):
     params = {"nbs_id": data["nbs_01"]}
 
     def body(parent_id):
-        return {"name": "R", "short_code": "r", "parent_id": parent_id}
+        return {"name": "R", "parent_id": parent_id}
+
+    def create_body(parent_id):
+        return {**body(parent_id), "short_code": "r"}
 
     assert (
         client.post(
-            "/research-unit", params=params, headers=headers, json=body(10)
+            "/research-unit", params=params, headers=headers, json=create_body(10)
         ).status_code
         == 200
     )
     for parent_id in (20, None):
         assert (
             client.post(
-                "/research-unit", params=params, headers=headers, json=body(parent_id)
+                "/research-unit",
+                params=params,
+                headers=headers,
+                json=create_body(parent_id),
             ).status_code
             == 422
         )

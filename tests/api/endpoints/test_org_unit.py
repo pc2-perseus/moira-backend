@@ -257,7 +257,7 @@ def test_create_and_update_units(client, data, headers, tree, parent):
         f"/org-unit/{unit['id']}",
         params=query,
         headers=headers,
-        json={**body, "name": " Updated "},
+        json={"name": "Updated", "parent_id": parent},
     )
     assert response.status_code == 200
     updated = response.json()["org-unit"]
@@ -282,7 +282,7 @@ def test_authorized_group_id_can_be_set_read_and_cleared(client, data, headers):
         f"/org-unit/{unit['id']}",
         params=query,
         headers=headers,
-        json={**body, "authorized_group_id": " 000001 "},
+        json={"name": "Org", "authorized_group_id": " 000001 "},
     )
     assert response.status_code == 200
     assert response.json()["org-unit"]["authorized_group_id"] == "000001"
@@ -290,7 +290,10 @@ def test_authorized_group_id_can_be_set_read_and_cleared(client, data, headers):
     assert [u["authorized_group_id"] for u in listed] == ["000001"]
 
     response = client.put(
-        f"/org-unit/{unit['id']}", params=query, headers=headers, json=body
+        f"/org-unit/{unit['id']}",
+        params=query,
+        headers=headers,
+        json={"name": "Org"},
     )
     assert response.json()["org-unit"]["authorized_group_id"] is None
 
@@ -298,7 +301,7 @@ def test_authorized_group_id_can_be_set_read_and_cleared(client, data, headers):
         "/org-unit",
         params=query,
         headers=headers,
-        json={**body, "authorized_group_id": "000002"},
+        json={**body, "short_code": "p", "authorized_group_id": "000002"},
     )
     assert response.json()["org-unit"]["authorized_group_id"] == "000002"
 
@@ -340,7 +343,7 @@ def test_reject_org_cycles(client, data, headers, tree):
         "/org-unit/10",
         params={"nbs_id": data["nbs_01"]},
         headers=headers,
-        json={"name": "Org", "short_code": "o", "parent_id": 12},
+        json={"name": "Org", "parent_id": 12},
     )
     assert response.status_code == 422
 
@@ -427,7 +430,7 @@ def test_create_rejects_invalid_fields(client, data, headers, payload):
 
 @pytest.mark.parametrize("method", ["put", "delete"])
 def test_non_positive_path_id_is_rejected(client, data, headers, method):
-    kwargs = {"json": {"name": "Org", "short_code": "o"}} if method == "put" else {}
+    kwargs = {"json": {"name": "Org"}} if method == "put" else {}
     response = getattr(client, method)(
         "/org-unit/0", params={"nbs_id": data["nbs_01"]}, headers=headers, **kwargs
     )
@@ -453,5 +456,87 @@ def test_org_unit_deletion_can_be_disabled(
 @pytest.mark.parametrize("short_code", ["", "Abc", "a1", "a-b", "x" * 11])
 def test_database_rejects_invalid_short_code(database_session, data, model, short_code):
     database_session.add(model(name="X", short_code=short_code, nbs_id=data["nbs_01"]))
+    with pytest.raises(IntegrityError):
+        database_session.commit()
+
+
+def _post(client, headers, kind, nbs_id, short_code):
+    return client.post(
+        f"/{kind}",
+        params={"nbs_id": nbs_id},
+        headers=headers,
+        json={"name": "Dup", "short_code": short_code},
+    )
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("org-unit", "org-unit"),
+        ("research-unit", "research-unit"),
+        ("org-unit", "research-unit"),
+        ("research-unit", "org-unit"),
+    ],
+)
+def test_short_code_is_unique_within_an_nbs(client, data, headers, first, second):
+    assert _post(client, headers, first, data["nbs_01"], "dup").status_code == 200
+
+    response = _post(client, headers, second, data["nbs_01"], "dup")
+
+    assert response.status_code == 422
+    assert "Short code already exists" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("first", ["org-unit", "research-unit"])
+@pytest.mark.parametrize("second", ["org-unit", "research-unit"])
+def test_short_code_can_be_reused_in_another_nbs(client, data, first, second):
+    headers = multi_nbs_headers({"01": ["01"], "02": ["01"]})
+    assert _post(client, headers, first, data["nbs_01"], "dup").status_code == 200
+
+    assert _post(client, headers, second, data["nbs_02"], "dup").status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["org-unit", "research-unit"])
+def test_short_code_cannot_be_sent_on_update(client, data, headers, kind):
+    created = _post(client, headers, kind, data["nbs_01"], "fixed").json()[kind]
+
+    response = client.put(
+        f"/{kind}/{created['id']}",
+        params={"nbs_id": data["nbs_01"]},
+        headers=headers,
+        json={"name": "Renamed", "short_code": "fixed"},
+    )
+
+    assert response.status_code == 422
+    assert (
+        client.get(f"/{kind}/{created['id']}", headers=headers).json()[kind] == created
+    )
+
+
+@pytest.mark.parametrize("model", [OrgUnit, ResearchUnit])
+@pytest.mark.parametrize("other", [OrgUnit, ResearchUnit])
+def test_database_rejects_duplicate_short_code_in_an_nbs(
+    database_session, data, model, other
+):
+    database_session.add(other(name="A", short_code="dup", nbs_id=data["nbs_01"]))
+    database_session.commit()
+
+    database_session.add(model(name="B", short_code="dup", nbs_id=data["nbs_01"]))
+    with pytest.raises(IntegrityError):
+        database_session.commit()
+    database_session.rollback()
+
+    database_session.add(model(name="C", short_code="dup", nbs_id=data["nbs_02"]))
+    database_session.commit()
+
+
+@pytest.mark.parametrize("model", [OrgUnit, ResearchUnit])
+def test_database_rejects_short_code_change(database_session, data, model):
+    unit = model(name="A", short_code="first", nbs_id=data["nbs_01"])
+    database_session.add(unit)
+    database_session.commit()
+
+    unit.short_code = "second"
+    database_session.add(unit)
     with pytest.raises(IntegrityError):
         database_session.commit()
