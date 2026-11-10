@@ -26,11 +26,11 @@ def _check_access(
     id: PositiveInt,
     betreiberstandort_id: PositiveInt,
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     betreiberstandort_repository: Annotated[
         BetreiberStandortRepository,
-        Depends(Provide[Container.betreiberstandort_repository]),
+        Depends(Provide[Container.repositories.betreiberstandort]),
     ],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
@@ -64,7 +64,7 @@ def get_research_unit_cid(
     betreiberstandort_id: Annotated[int, Query(gt=0)],
     repository: Annotated[
         ResearchUnitToBetreiberStandortRepository,
-        Depends(Provide[Container.research_unit_to_betreiberstandort_repository]),
+        Depends(Provide[Container.repositories.research_unit_to_betreiberstandort]),
     ],
 ) -> ResearchUnitCIDResponse:
     link = repository.find(
@@ -82,7 +82,7 @@ def set_research_unit_cid(
     betreiberstandort_id: Annotated[int, Query(gt=0)],
     repository: Annotated[
         ResearchUnitToBetreiberStandortRepository,
-        Depends(Provide[Container.research_unit_to_betreiberstandort_repository]),
+        Depends(Provide[Container.repositories.research_unit_to_betreiberstandort]),
     ],
 ) -> ResearchUnitCIDResponse:
     repository.set_cid(

@@ -34,7 +34,7 @@ def _check_parent_allowed(access: UnitAccess, parent_id: int | None) -> None:
 @inject
 def get_research_units_for_nbs_of_user(
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
@@ -58,7 +58,7 @@ def get_research_units_for_nbs_of_user(
 def get_research_unit(
     id: Annotated[int, Path(gt=0)],
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
@@ -80,7 +80,7 @@ def get_research_unit(
 def create_research_unit(
     research_unit: ResearchUnitRequestModel,
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     validation_service: Annotated[
         ValidationService[ParentValidation],
@@ -121,7 +121,7 @@ def delete_research_unit(
     id: Annotated[int, Path(gt=0)],
     settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
@@ -152,7 +152,7 @@ def update_research_unit(
     id: Annotated[int, Path(gt=0)],
     research_unit: ResearchUnitUpdateModel,
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     validation_service: Annotated[
         ValidationService[ParentValidation],

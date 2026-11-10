@@ -6,6 +6,9 @@ from dependency_injector.providers import (
     Callable as ProviderCallable,
 )
 from dependency_injector.providers import (
+    Container as NestedContainer,
+)
+from dependency_injector.providers import (
     ContextLocalResource,
     ContextLocalSingleton,
     Factory,
@@ -20,16 +23,7 @@ from starlette.requests import Request
 
 from moira.db.database import Database, database_lifecycle
 from moira.db.session import request_session
-from moira.repositories.betreiberstandort import BetreiberStandortRepository
-from moira.repositories.contingent import ContingentRepository
-from moira.repositories.nbs import NBSRepository
-from moira.repositories.nbs_contingent import NBSContingentRepository
-from moira.repositories.org_unit import OrgUnitRepository
-from moira.repositories.research_unit import ResearchUnitRepository
-from moira.repositories.research_unit_to_betreiberstandort import (
-    ResearchUnitToBetreiberStandortRepository,
-)
-from moira.repositories.resource import ResourceRepository
+from moira.repositories.container import Container as RepositoryContainer
 from moira.schemas import User
 from moira.services import (
     AuditLog,
@@ -143,30 +137,8 @@ class Container(DeclarativeContainer):
     )
 
     # Repositories
-    nbs_repository: Provider[NBSRepository] = Factory(NBSRepository, session=session)
-    betreiberstandort_repository: Provider[BetreiberStandortRepository] = Factory(
-        BetreiberStandortRepository, session=session
-    )
-    org_unit_repository: Provider[OrgUnitRepository] = Factory(
-        OrgUnitRepository, session=session
-    )
-    research_unit_repository: Provider[ResearchUnitRepository] = Factory(
-        ResearchUnitRepository, session=session
-    )
-    research_unit_to_betreiberstandort_repository: Provider[
-        ResearchUnitToBetreiberStandortRepository
-    ] = Factory(ResearchUnitToBetreiberStandortRepository, session=session)
-
-    resource_repository: Provider[ResourceRepository] = Factory(
-        ResourceRepository, session=session
-    )
-
-    nbs_contingent_repository: Provider[NBSContingentRepository] = Factory(
-        NBSContingentRepository, session=session
-    )
-
-    contingent_repository: Provider[ContingentRepository] = Factory(
-        ContingentRepository, session=session
+    repositories: RepositoryContainer = NestedContainer(
+        RepositoryContainer, session=session
     )
 
     transaction_service: Provider[TransactionService] = Singleton(
@@ -191,20 +163,20 @@ class Container(DeclarativeContainer):
     # Business services
     nbs_access_service: Provider[NBSAccessService] = Factory(
         RepositoryNBSAccessService,
-        repository=nbs_repository,
+        repository=repositories.nbs,
     )
     unit_access_service: Provider[UnitAccessService] = Factory(
         RepositoryUnitAccessService,
         nbs_access_service=nbs_access_service,
-        nbs_repository=nbs_repository,
-        org_unit_repository=org_unit_repository,
+        nbs_repository=repositories.nbs,
+        org_unit_repository=repositories.org_unit,
     )
     org_unit_validator: Provider[ValidationService[ParentValidation]] = Factory(
         CompositeValidationService,
         validators=List(
             Factory(ParentSelfReferenceValidator),
-            Factory(ParentScopeValidator, repository=org_unit_repository),
-            Factory(ParentCycleValidator, repository=org_unit_repository),
+            Factory(ParentScopeValidator, repository=repositories.org_unit),
+            Factory(ParentCycleValidator, repository=repositories.org_unit),
         ),
     )
     unit_short_code_validator: Provider[ValidationService[UnitShortCodeValidation]] = (
@@ -213,21 +185,21 @@ class Container(DeclarativeContainer):
             validators=List(
                 Factory(
                     UnitShortCodeValidator,
-                    org_unit_repository=org_unit_repository,
-                    research_unit_repository=research_unit_repository,
+                    org_unit_repository=repositories.org_unit,
+                    research_unit_repository=repositories.research_unit,
                 ),
             ),
         )
     )
     resource_access_service: Provider[ResourceAccessService] = Factory(
         RepositoryResourceAccessService,
-        repository=betreiberstandort_repository,
+        repository=repositories.betreiberstandort,
         nbs_access_service=nbs_access_service,
     )
     resource_validator: Provider[ValidationService[ResourceValidation]] = Factory(
         CompositeValidationService,
         validators=List(
-            Factory(ResourceShortCodeValidator, repository=resource_repository),
+            Factory(ResourceShortCodeValidator, repository=repositories.resource),
         ),
     )
     nbs_contingent_validator: Provider[ValidationService[NBSContingentValidation]] = (
@@ -235,11 +207,14 @@ class Container(DeclarativeContainer):
             CompositeValidationService,
             validators=List(
                 Factory(
-                    NBSContingentNBSValidator, repository=betreiberstandort_repository
+                    NBSContingentNBSValidator, repository=repositories.betreiberstandort
                 ),
-                Factory(NBSContingentResourceValidator, repository=resource_repository),
                 Factory(
-                    NBSContingentDistributionValidator, repository=contingent_repository
+                    NBSContingentResourceValidator, repository=repositories.resource
+                ),
+                Factory(
+                    NBSContingentDistributionValidator,
+                    repository=repositories.contingent,
                 ),
             ),
         )
@@ -247,8 +222,8 @@ class Container(DeclarativeContainer):
     contingent_unit_validator: Provider[ValidationService[ContingentValidation]] = (
         Factory(
             ContingentUnitValidator,
-            org_unit_repository=org_unit_repository,
-            research_unit_repository=research_unit_repository,
+            org_unit_repository=repositories.org_unit,
+            research_unit_repository=repositories.research_unit,
         )
     )
     contingent_validator: Provider[ValidationService[ContingentValidation]] = Factory(
@@ -257,15 +232,15 @@ class Container(DeclarativeContainer):
             contingent_unit_validator,
             Factory(
                 ContingentParentValidator,
-                org_unit_repository=org_unit_repository,
-                research_unit_repository=research_unit_repository,
-                contingent_repository=contingent_repository,
+                org_unit_repository=repositories.org_unit,
+                research_unit_repository=repositories.research_unit,
+                contingent_repository=repositories.contingent,
             ),
         ),
     )
     contingent_value_service: Provider[ContingentValueService] = Factory(
-        RepositoryContingentValueService, repository=contingent_repository
+        RepositoryContingentValueService, repository=repositories.contingent
     )
     contingent_phase_service: Provider[ContingentPhaseService] = Factory(
-        RepositoryContingentPhaseService, repository=contingent_repository
+        RepositoryContingentPhaseService, repository=repositories.contingent
     )

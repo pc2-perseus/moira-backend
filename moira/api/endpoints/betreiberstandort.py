@@ -19,7 +19,7 @@ router = APIRouter(
 def get(
     betreiberstandort_repository: Annotated[
         BetreiberStandortRepository,
-        Depends(Provide[Container.betreiberstandort_repository]),
+        Depends(Provide[Container.repositories.betreiberstandort]),
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     nbs_access_service: Annotated[

@@ -37,7 +37,7 @@ def _check_parent_allowed(access: UnitAccess, parent_id: int | None) -> None:
 @inject
 def get_org_units_for_nbs_of_user(
     org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
@@ -61,7 +61,7 @@ def get_org_units_for_nbs_of_user(
 def get_org_unit(
     id: Annotated[int, Path(gt=0)],
     org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
@@ -83,10 +83,10 @@ def get_org_unit(
 def get_research_units_for_org_unit(
     id: Annotated[int, Path(gt=0)],
     org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
@@ -116,7 +116,7 @@ def get_research_units_for_org_unit(
 def create_orgunit(
     org_unit: OrgUnitRequestModel,
     org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
     validation_service: Annotated[
         ValidationService[ParentValidation],
@@ -154,7 +154,7 @@ def delete_org_unit(
     id: Annotated[int, Path(gt=0)],
     settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
     org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     unit_access_service: Annotated[
@@ -185,7 +185,7 @@ def update_org_unit(
     id: Annotated[int, Path(gt=0)],
     org_unit: OrgUnitUpdateModel,
     org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.org_unit_repository])
+        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
     validation_service: Annotated[
         ValidationService[ParentValidation],

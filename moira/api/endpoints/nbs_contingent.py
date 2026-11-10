@@ -22,7 +22,7 @@ router = APIRouter(prefix="/nbs-contingent", tags=["NBSContingent"])
 @inject
 def get_nbs_contingents(
     nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
+        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
@@ -49,7 +49,7 @@ def get_nbs_contingents(
 def get_nbs_contingent(
     id: Annotated[int, Path(gt=0)],
     nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
+        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
@@ -75,7 +75,7 @@ def get_nbs_contingent(
 def create_nbs_contingent(
     nbs_contingent: NBSContingentRequestModel,
     nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
+        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
     validation_service: Annotated[
         ValidationService[NBSContingentValidation],
@@ -110,7 +110,7 @@ def update_nbs_contingent(
     id: Annotated[int, Path(gt=0)],
     nbs_contingent: NBSContingentRequestModel,
     nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
+        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
     validation_service: Annotated[
         ValidationService[NBSContingentValidation],

@@ -22,7 +22,7 @@ router = APIRouter(prefix="/resource", tags=["Resource"])
 @inject
 def get_resources(
     resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.resource_repository])
+        ResourceRepository, Depends(Provide[Container.repositories.resource])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
@@ -49,7 +49,7 @@ def get_resources(
 def get_resource(
     id: Annotated[int, Path(gt=0)],
     resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.resource_repository])
+        ResourceRepository, Depends(Provide[Container.repositories.resource])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     resource_access_service: Annotated[
@@ -71,7 +71,7 @@ def get_resource(
 def create_resource(
     resource: ResourceRequestModel,
     resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.resource_repository])
+        ResourceRepository, Depends(Provide[Container.repositories.resource])
     ],
     validation_service: Annotated[
         ValidationService[ResourceValidation],
@@ -104,7 +104,7 @@ def update_resource(
     id: Annotated[int, Path(gt=0)],
     resource: ResourceRequestModel,
     resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.resource_repository])
+        ResourceRepository, Depends(Provide[Container.repositories.resource])
     ],
     validation_service: Annotated[
         ValidationService[ResourceValidation],

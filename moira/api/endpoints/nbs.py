@@ -21,7 +21,7 @@ router = APIRouter(prefix="/nbs", tags=["NBS"])
 @inject
 def get(
     nbs_repository: Annotated[
-        NBSRepository, Depends(Provide[Container.nbs_repository])
+        NBSRepository, Depends(Provide[Container.repositories.nbs])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
 ) -> NBSListResponse:
@@ -39,7 +39,7 @@ def get(
 def get_nbs(
     id: Annotated[int, Path(gt=0)],
     nbs_repository: Annotated[
-        NBSRepository, Depends(Provide[Container.nbs_repository])
+        NBSRepository, Depends(Provide[Container.repositories.nbs])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
 ) -> NBSResponse:
@@ -64,7 +64,7 @@ def set_authorized_group_id(
     id: Annotated[int, Path(gt=0)],
     body: NBSAuthorizedGroupIdRequestModel,
     nbs_repository: Annotated[
-        NBSRepository, Depends(Provide[Container.nbs_repository])
+        NBSRepository, Depends(Provide[Container.repositories.nbs])
     ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     nbs_access_service: Annotated[

@@ -82,7 +82,7 @@ def _research_unit_parent_id(
 @inject
 def get_contingents(
     contingent_repository: Annotated[
-        ContingentRepository, Depends(Provide[Container.contingent_repository])
+        ContingentRepository, Depends(Provide[Container.repositories.contingent])
     ],
     value_service: Annotated[
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
@@ -117,7 +117,7 @@ def get_contingents(
 def get_contingent(
     id: Annotated[int, Path(gt=0)],
     contingent_repository: Annotated[
-        ContingentRepository, Depends(Provide[Container.contingent_repository])
+        ContingentRepository, Depends(Provide[Container.repositories.contingent])
     ],
     value_service: Annotated[
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
@@ -154,10 +154,10 @@ def get_contingent(
 def create_contingent(
     contingent: ContingentRequestModel,
     nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
+        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     validation_service: Annotated[
         ValidationService[ContingentValidation],
@@ -231,10 +231,10 @@ def create_contingent(
 @inject
 def delete_contingent(
     nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.nbs_contingent_repository])
+        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
     research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.research_unit_repository])
+        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
     validation_service: Annotated[
         ValidationService[ContingentValidation],
