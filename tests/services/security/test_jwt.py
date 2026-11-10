@@ -12,7 +12,7 @@ def test_user_contains_identity_and_grants(container):
         email="service@example.com",
         nbs_access={"01": ["02"]},
     )
-    container.services.request_store().set(
+    container.services.request().set(
         request=Request(
             {
                 "type": "http",
@@ -23,8 +23,8 @@ def test_user_contains_identity_and_grants(container):
 
     user = container.services.security().get_user()
 
-    assert container.request() is container.services.security().request
-    assert container.current_user() is user
+    assert container.services.current_request() is container.services.security().request
+    assert container.services.current_user() is user
     assert user.name == "Service"
     assert user.email == "service@example.com"
     assert user.nbs_access == {"01": ["02"]}
@@ -32,7 +32,7 @@ def test_user_contains_identity_and_grants(container):
 
 @pytest.mark.parametrize("authorization", [None, "", "Bearer moira_wrong"])
 def test_user_rejects_missing_and_invalid_token(container, authorization):
-    container.services.request_store().set(
+    container.services.request().set(
         request=Request(
             {
                 "type": "http",
@@ -46,7 +46,7 @@ def test_user_rejects_missing_and_invalid_token(container, authorization):
         container.services.security().get_user()
 
 
-def test_main_request_override_reaches_security_and_current_user(container):
+def test_request_override_reaches_security_and_current_user(container):
     token = create_jwt(
         sub="override",
         name="Override user",
@@ -59,6 +59,6 @@ def test_main_request_override_reaches_security_and_current_user(container):
             "headers": [(b"authorization", f"Bearer {token}".encode())],
         }
     )
-    with container.request.override(request):
+    with container.services.current_request.override(request):
         assert container.services.security().request is request
-        assert container.current_user().name == "Override user"
+        assert container.services.current_user().name == "Override user"

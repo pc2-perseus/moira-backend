@@ -30,7 +30,7 @@ def test_me_returns_user(client):
 
 def test_current_user_can_be_injected_without_credentials(client, container):
     user = User(name="Injected user", email="injected@example.com", nbs_access={})
-    with container.current_user.override(user):
+    with container.services.current_user.override(user):
         response = client.get("/security/me")
 
     assert response.status_code == 200

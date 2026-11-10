@@ -36,7 +36,7 @@ def get_research_units_for_nbs_of_user(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -60,7 +60,7 @@ def get_research_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -90,7 +90,7 @@ def create_research_unit(
         ValidationService[UnitShortCodeValidation],
         Depends(Provide[Container.unit_short_code_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -123,7 +123,7 @@ def delete_research_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -158,7 +158,7 @@ def update_research_unit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],

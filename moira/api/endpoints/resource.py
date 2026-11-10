@@ -24,7 +24,7 @@ def get_resources(
     resource_repository: Annotated[
         ResourceRepository, Depends(Provide[Container.repositories.resource])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -51,7 +51,7 @@ def get_resource(
     resource_repository: Annotated[
         ResourceRepository, Depends(Provide[Container.repositories.resource])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -77,7 +77,7 @@ def create_resource(
         ValidationService[ResourceValidation],
         Depends(Provide[Container.resource_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -110,7 +110,7 @@ def update_resource(
         ValidationService[ResourceValidation],
         Depends(Provide[Container.resource_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],

@@ -11,11 +11,9 @@ from dependency_injector.providers import (
     Provider,
     Resource,
 )
-from starlette.requests import Request
 
 from moira.db.container import Container as DatabaseContainer
 from moira.repositories.container import Container as RepositoryContainer
-from moira.schemas import User
 from moira.services import (
     AuditLog,
     ContingentPhaseService,
@@ -68,13 +66,6 @@ class Container(DeclarativeContainer):
 
     services: ServiceContainer = NestedContainer(ServiceContainer)
 
-    request: Provider[Request] = services.request_store.provided.get.call()
-    # Bind after request is defined so security also honors main-container overrides.
-    services.request.override(request)
-    current_user: Provider[User] = ProviderCallable(
-        lambda security: security.get_user(), security=services.security
-    )
-
     audit_log: Provider[AuditLog] = Resource(
         FileAuditLog,
         path=services.settings.provided.get.call(env="AUDIT_LOG_PATH"),
@@ -82,9 +73,10 @@ class Container(DeclarativeContainer):
     audit_trail: Provider[AuditTrail] = Factory(
         AuditTrail,
         log=audit_log,
-        actor=ProviderCallable(actor_name, get_user=current_user.provider),
+        actor=ProviderCallable(actor_name, get_user=services.current_user.provider),
         clock=services.clock,
     )
+
     db: DatabaseContainer = NestedContainer(
         DatabaseContainer,
         url=services.settings.provided.get.call(env="DATABASE_URL"),

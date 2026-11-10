@@ -21,7 +21,7 @@ def get(
         BetreiberStandortRepository,
         Depends(Provide[Container.repositories.betreiberstandort]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],

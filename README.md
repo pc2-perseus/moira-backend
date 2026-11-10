@@ -38,10 +38,11 @@ Routes inject services and repositories with `Provide`, and the app stores its
 container at `app.state.container`. CLI commands inherit from `cli/base.py`'s `Command`.
 
 The services container exposes settings, clock, request storage, and authentication
-providers through `Container.services`: `settings`, `clock`, `request_store`, `jwt`,
-`security`, `transactions`, `keycloak`, `entitlements`, and `login`. The derived
-`Container.request` and `Container.current_user` providers remain in the main
-container. Middleware resets the nested request store and security for each request.
+providers through `Container.services`: `settings`, `clock`, `request`,
+`current_request`, `jwt`, `security`, `current_user`, `transactions`, `keycloak`,
+`entitlements`, and `login`. The `current_request` and `current_user` callable providers
+resolve the current request and authenticated user on demand. Middleware resets
+the nested request store and security for each request.
 
 The DB container in `db/container.py` receives a URL and an audit-trail provider from
 the main container. It exposes `Container.db.database`, the audited request session

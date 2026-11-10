@@ -74,7 +74,7 @@ def login_callback(
 @router.get("/me")
 @inject
 def me(
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
 ) -> UserResponse:
     return UserResponse(user=user)
 

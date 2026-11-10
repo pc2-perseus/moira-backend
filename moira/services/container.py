@@ -3,8 +3,10 @@ from datetime import datetime
 
 from dependency_injector.containers import DeclarativeContainer
 from dependency_injector.providers import (
+    Callable as ProviderCallable,
+)
+from dependency_injector.providers import (
     ContextLocalSingleton,
-    Dependency,
     Factory,
     Object,
     Provider,
@@ -12,6 +14,7 @@ from dependency_injector.providers import (
 )
 from starlette.requests import Request
 
+from moira.schemas import User
 from moira.services import (
     EntitlementService,
     JWTService,
@@ -36,18 +39,25 @@ from moira.services.settings.pydantic import PydanticSettingsService
 
 
 class Container(DeclarativeContainer):
-    request: Dependency[Request] = Dependency(instance_of=Request)
-
     settings: Provider[SettingsService] = Singleton(PydanticSettingsService)
+    jwt: Provider[JWTService] = Singleton(PyJWTService, settings=settings)
     clock: Provider[Callable[[], datetime]] = Object(utc_now)
 
-    request_store: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
+    request: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
         StarletteRequestService
     )
-    jwt: Provider[JWTService] = Singleton(PyJWTService, settings=settings)
-    security: ContextLocalSingleton[Security] = ContextLocalSingleton(
-        JwtSecurity, jwt_service=jwt, request=request
+    current_request: Provider[Request] = ProviderCallable(
+        lambda request: request.get(), request=request
     )
+
+    security: ContextLocalSingleton[Security] = ContextLocalSingleton(
+        JwtSecurity, jwt_service=jwt, request=current_request
+    )
+    current_user: Provider[User] = ProviderCallable(
+        lambda security: security.get_user(), security=security
+    )
+
+    # Keycloak
     transactions: Provider[TransactionService] = Singleton(
         OIDCTransactionService, settings=settings
     )

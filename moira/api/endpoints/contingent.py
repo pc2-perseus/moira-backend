@@ -87,7 +87,7 @@ def get_contingents(
     value_service: Annotated[
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -122,7 +122,7 @@ def get_contingent(
     value_service: Annotated[
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -172,7 +172,7 @@ def create_contingent(
     clock: Annotated[
         Callable[[], datetime], Depends(Provide[Container.services.clock])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],
@@ -248,7 +248,7 @@ def delete_contingent(
     clock: Annotated[
         Callable[[], datetime], Depends(Provide[Container.services.clock])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],

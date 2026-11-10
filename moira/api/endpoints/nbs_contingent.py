@@ -24,7 +24,7 @@ def get_nbs_contingents(
     nbs_contingent_repository: Annotated[
         NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -51,7 +51,7 @@ def get_nbs_contingent(
     nbs_contingent_repository: Annotated[
         NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -81,7 +81,7 @@ def create_nbs_contingent(
         ValidationService[NBSContingentValidation],
         Depends(Provide[Container.nbs_contingent_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],
@@ -116,7 +116,7 @@ def update_nbs_contingent(
         ValidationService[NBSContingentValidation],
         Depends(Provide[Container.nbs_contingent_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     resource_access_service: Annotated[
         ResourceAccessService, Depends(Provide[Container.resource_access_service])
     ],

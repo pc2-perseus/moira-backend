@@ -16,12 +16,12 @@ class RequestMiddleware:
             return
 
         container: Container = scope["app"].state.container
-        container.services.request_store.reset()
+        container.services.request.reset()
         request = Request(scope, receive=receive, send=send)
-        request_store = None
+        request_service = None
         try:
-            request_store = container.services.request_store()
-            request_store.set(request=request)
+            request_service = container.services.request()
+            request_service.set(request=request)
             try:
                 body = await request.body()
             except ClientDisconnect:
@@ -38,7 +38,7 @@ class RequestMiddleware:
 
             await self.app(scope, replay_receive, send)
         finally:
-            if request_store is not None:
-                request_store.set(request=None)
-            container.services.request_store.reset()
+            if request_service is not None:
+                request_service.set(request=None)
+            container.services.request.reset()
             await request.close()

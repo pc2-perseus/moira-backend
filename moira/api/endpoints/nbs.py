@@ -23,7 +23,7 @@ def get(
     nbs_repository: Annotated[
         NBSRepository, Depends(Provide[Container.repositories.nbs])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
 ) -> NBSListResponse:
     # a Betreiberstandort sees all NBS assigned to it, an NBS only its own
     if user.betreiberstandort is not None:
@@ -41,7 +41,7 @@ def get_nbs(
     nbs_repository: Annotated[
         NBSRepository, Depends(Provide[Container.repositories.nbs])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
 ) -> NBSResponse:
     nbs = nbs_repository.find(id=id)
     if nbs is None:
@@ -66,7 +66,7 @@ def set_authorized_group_id(
     nbs_repository: Annotated[
         NBSRepository, Depends(Provide[Container.repositories.nbs])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],

@@ -39,7 +39,7 @@ def get_org_units_for_nbs_of_user(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -63,7 +63,7 @@ def get_org_unit(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -88,7 +88,7 @@ def get_research_units_for_org_unit(
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -126,7 +126,7 @@ def create_orgunit(
         ValidationService[UnitShortCodeValidation],
         Depends(Provide[Container.unit_short_code_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -156,7 +156,7 @@ def delete_org_unit(
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],
@@ -191,7 +191,7 @@ def update_org_unit(
         ValidationService[ParentValidation],
         Depends(Provide[Container.org_unit_validator]),
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
     unit_access_service: Annotated[
         UnitAccessService, Depends(Provide[Container.unit_access_service])
     ],

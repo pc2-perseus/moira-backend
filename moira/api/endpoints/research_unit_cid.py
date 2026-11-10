@@ -38,7 +38,7 @@ def _check_access(
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
     ],
-    user: Annotated[User, Depends(Provide[Container.current_user])],
+    user: Annotated[User, Depends(Provide[Container.services.current_user])],
 ) -> None:
     unit = research_unit_repository.find(id=id)
     if unit is None:
