@@ -35,7 +35,7 @@ class Command(ABC):
 
     async def _run(self, arguments: Namespace) -> None:
         try:
-            self.container.settings_service()
+            self.container.services.settings()
             try:
                 self.container.init_resources(Resource)
                 self.execute(arguments=arguments)

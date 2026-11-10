@@ -119,7 +119,7 @@ def create_research_unit(
 @inject
 def delete_research_unit(
     id: Annotated[int, Path(gt=0)],
-    settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
+    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
     research_unit_repository: Annotated[
         ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
     ],

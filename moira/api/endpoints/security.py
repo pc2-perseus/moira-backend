@@ -26,7 +26,7 @@ router = APIRouter(prefix="/security", tags=["Security"])
 @inject
 def login(
     login_service: Annotated[LoginService, Depends(Provide[Container.login_service])],
-    settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
+    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
     keycloak_idp_hint="caai",
 ) -> RedirectResponse:
     url, cookie = login_service.start(idp_hint=keycloak_idp_hint)
@@ -48,7 +48,7 @@ def login(
 def login_callback(
     request: Request,
     login_service: Annotated[LoginService, Depends(Provide[Container.login_service])],
-    settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
+    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
     jwt_service: Annotated[JWTService, Depends(Provide[Container.jwt_service])],
     state: str,
     code: str = "",

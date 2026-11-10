@@ -23,7 +23,7 @@ END = datetime(2027, 12, 31, tzinfo=UTC)
 
 @pytest.fixture(autouse=True)
 def frozen_clock(container):
-    with container.clock.override(Object(lambda: NOW)):
+    with container.services.clock.override(Object(lambda: NOW)):
         yield
 
 

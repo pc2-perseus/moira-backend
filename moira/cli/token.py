@@ -38,7 +38,7 @@ class TokenCommand(Command):
     def execute(self, arguments: Namespace) -> None:
         if arguments.authorized_group_ids and not arguments.nbs_access:
             raise SystemExit("--authorized-group-ids requires --nbs-access")
-        settings: SettingsService = self.container.settings_service()
+        settings: SettingsService = self.container.services.settings()
         now = datetime.now(UTC)
         token = Token(
             sub=arguments.subject.strip(),

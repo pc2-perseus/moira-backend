@@ -19,7 +19,7 @@ NBS_HEADERS = multi_nbs_headers({"01": ["01", "02"]})
 
 @pytest.fixture(autouse=True)
 def frozen_clock(container):
-    with container.clock.override(Object(lambda: NOW)):
+    with container.services.clock.override(Object(lambda: NOW)):
         yield
 
 
@@ -135,7 +135,9 @@ def test_first_contingent_starts_with_future_nbs_contingent(
 
 def test_new_phase_ends_running_one(client, data, setup, container):
     first = create(client, data, setup).json()["contingent"]
-    with container.clock.override(Object(lambda: datetime(2027, 3, 11, 9, tzinfo=UTC))):
+    with container.services.clock.override(
+        Object(lambda: datetime(2027, 3, 11, 9, tzinfo=UTC))
+    ):
         second = create(client, data, setup, relative_share=3)
 
     assert second.status_code == 200
@@ -156,7 +158,9 @@ def test_new_phase_ends_running_one(client, data, setup, container):
     assert phases[new["id"]]["absolute_value"] == 1000
 
     # Removing the pending phase keeps today's allocation and its history intact.
-    with container.clock.override(Object(lambda: datetime(2027, 3, 11, 9, tzinfo=UTC))):
+    with container.services.clock.override(
+        Object(lambda: datetime(2027, 3, 11, 9, tzinfo=UTC))
+    ):
         for _ in range(2):
             removed = client.delete(
                 "/contingent",
@@ -464,7 +468,7 @@ def test_removing_a_share_preserves_history_and_updates_related_phases(
     create_tree(client, data, setup)
     # Advance to the first phase's start day so this changes running allocations.
     with_later_clock = datetime(2027, 3, 11, 9, tzinfo=UTC)
-    client.app.state.container.clock.override(Object(lambda: with_later_clock))
+    client.app.state.container.services.clock.override(Object(lambda: with_later_clock))
 
     target = {
         "nbs_id": data["nbs_01"],
@@ -532,7 +536,7 @@ def test_removing_a_share_preserves_history_and_updates_related_phases(
 def test_units_of_other_branches_keep_their_phase(client, data, setup):
     create_tree(client, data, setup)
     with_later_clock = datetime(2027, 3, 11, 9, tzinfo=UTC)
-    client.app.state.container.clock.override(Object(lambda: with_later_clock))
+    client.app.state.container.services.clock.override(Object(lambda: with_later_clock))
 
     # S below A changes: only R is a sibling, A and B are untouched
     create(
@@ -556,7 +560,7 @@ def test_units_of_other_branches_keep_their_phase(client, data, setup):
 def test_correcting_on_the_same_day_does_not_move_siblings_again(client, data, setup):
     create_tree(client, data, setup)
     with_later_clock = datetime(2027, 3, 11, 9, tzinfo=UTC)
-    client.app.state.container.clock.override(Object(lambda: with_later_clock))
+    client.app.state.container.services.clock.override(Object(lambda: with_later_clock))
 
     create(client, data, setup, org_unit_id=setup["org_a"], relative_share=2)
     create(client, data, setup, org_unit_id=setup["org_a"], relative_share=3)

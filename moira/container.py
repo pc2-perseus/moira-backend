@@ -1,6 +1,3 @@
-from collections.abc import Callable
-from datetime import datetime
-
 from dependency_injector.containers import DeclarativeContainer, WiringConfiguration
 from dependency_injector.providers import (
     Callable as ProviderCallable,
@@ -13,7 +10,6 @@ from dependency_injector.providers import (
     ContextLocalSingleton,
     Factory,
     List,
-    Object,
     Provider,
     Resource,
     Singleton,
@@ -37,18 +33,17 @@ from moira.services import (
     RequestService,
     ResourceAccessService,
     Security,
-    SettingsService,
     TransactionService,
     UnitAccessService,
     ValidationService,
 )
-from moira.services.audit.file import file_audit_log_lifecycle
+from moira.services.audit.file import FileAuditLog
 from moira.services.audit.recorder import AuditTrail, actor_name
+from moira.services.container import Container as ServiceContainer
 from moira.services.contingent.repository import (
     RepositoryContingentPhaseService,
     RepositoryContingentValueService,
 )
-from moira.services.contingent.time import utc_now
 from moira.services.jwt.pyjwt import PyJWTService
 from moira.services.keycloak.keycloak import KeycloakOpenIDService
 from moira.services.nbs_access.repository import RepositoryNBSAccessService
@@ -60,7 +55,6 @@ from moira.services.oidc.keycloak import (
 from moira.services.request.starlette import StarletteRequestService
 from moira.services.resource_access.repository import RepositoryResourceAccessService
 from moira.services.security.jwt import JwtSecurity
-from moira.services.settings.pydantic import PydanticSettingsService
 from moira.services.unit_access.repository import RepositoryUnitAccessService
 from moira.services.validation import ParentValidation
 from moira.services.validation.composite import CompositeValidationService
@@ -93,10 +87,11 @@ from moira.services.validation.short_code import (
 class Container(DeclarativeContainer):
     wiring_config = WiringConfiguration(packages=[".api.endpoints"])
 
+    services: ServiceContainer = NestedContainer(ServiceContainer)
+
     # Core services
-    settings_service: Provider[SettingsService] = Singleton(PydanticSettingsService)
     database: Provider[Database] = Resource(
-        Database, url=settings_service.provided.get.call(env="DATABASE_URL")
+        Database, url=services.settings.provided.get.call(env="DATABASE_URL")
     )
     request_service: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
         StarletteRequestService
@@ -107,7 +102,7 @@ class Container(DeclarativeContainer):
     # Auth services
     jwt_service: Provider[JWTService] = Singleton(
         PyJWTService,
-        settings=settings_service,
+        settings=services.settings,
     )
     security: ContextLocalSingleton[Security] = ContextLocalSingleton(
         JwtSecurity, jwt_service=jwt_service, request=request
@@ -116,16 +111,15 @@ class Container(DeclarativeContainer):
         lambda security: security.get_user(), security=security
     )
 
-    clock: Provider[Callable[[], datetime]] = Object(utc_now)
     audit_log: Provider[AuditLog] = Resource(
-        file_audit_log_lifecycle,
-        path=settings_service.provided.get.call(env="AUDIT_LOG_PATH"),
+        FileAuditLog,
+        path=services.settings.provided.get.call(env="AUDIT_LOG_PATH"),
     )
     audit_trail: Provider[AuditTrail] = Factory(
         AuditTrail,
         log=audit_log,
         actor=ProviderCallable(actor_name, get_user=current_user.provider),
-        clock=clock,
+        clock=services.clock,
     )
     session = ContextLocalResource(
         request_session,
@@ -138,18 +132,18 @@ class Container(DeclarativeContainer):
     )
 
     transaction_service: Provider[TransactionService] = Singleton(
-        OIDCTransactionService, settings=settings_service
+        OIDCTransactionService, settings=services.settings
     )
     keycloak_service: Provider[KeycloakService] = Factory(
         KeycloakOpenIDService,
-        settings=settings_service,
+        settings=services.settings,
     )
     entitlement_service: Provider[EntitlementService] = Factory(
         HPCNRWEntitlementService
     )
     login_service: Provider[LoginService] = Factory(
         KeycloakOIDCLoginService,
-        settings=settings_service,
+        settings=services.settings,
         jwt_service=jwt_service,
         transactions=transaction_service,
         keycloak=keycloak_service,

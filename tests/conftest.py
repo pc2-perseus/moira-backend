@@ -14,7 +14,7 @@ from tests import PROJECT_ROOT
 from tests.services.settings.helper import StaticSettingsService
 
 # Keep collection and in-process tests independent of a developer's .env.
-with Container.settings_service.override(StaticSettingsService()):
+with Container.services.settings.override(StaticSettingsService()):
     from moira.main import app as application
 
 application_container = application.state.container
@@ -79,7 +79,7 @@ def container(settings, database):
     try:
         with (
             application_container.reset_singletons(),
-            application_container.settings_service.override(settings),
+            application_container.services.settings.override(settings),
             application_container.database.override(database),
         ):
             yield application_container

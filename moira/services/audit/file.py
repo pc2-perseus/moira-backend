@@ -1,13 +1,16 @@
 import logging
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from logging.handlers import WatchedFileHandler
 from pathlib import Path
+from types import TracebackType
+from typing import Self
 from uuid import uuid4
 
 from .base import AuditLog
 
 
-class FileAuditLog(AuditLog):
+class FileAuditLog(AuditLog, AbstractContextManager["FileAuditLog"]):
     """
     Writes the audit log to a file that contains nothing else. A logger of its own
     without propagation keeps other logging out of the file and the audit lines out of
@@ -24,6 +27,17 @@ class FileAuditLog(AuditLog):
         self._handler.setFormatter(logging.Formatter("%(message)s"))
         self._logger.addHandler(self._handler)
 
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self.close()
+
     def write(self, lines: Sequence[str]) -> None:
         for line in lines:
             self._logger.info(line)
@@ -31,11 +45,3 @@ class FileAuditLog(AuditLog):
     def close(self) -> None:
         self._logger.removeHandler(self._handler)
         self._handler.close()
-
-
-def file_audit_log_lifecycle(path: str) -> Iterator[FileAuditLog]:
-    audit_log = FileAuditLog(path=path)
-    try:
-        yield audit_log
-    finally:
-        audit_log.close()

@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 container = Container()
 
-settings = container.settings_service()
+settings = container.services.settings()
 frontend_url = urlsplit(settings.get(env="FRONTEND_URL"))
 
 app = FastAPI(

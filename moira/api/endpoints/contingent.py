@@ -169,7 +169,9 @@ def create_contingent(
     value_service: Annotated[
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
     ],
-    clock: Annotated[Callable[[], datetime], Depends(Provide[Container.clock])],
+    clock: Annotated[
+        Callable[[], datetime], Depends(Provide[Container.services.clock])
+    ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])
@@ -243,7 +245,9 @@ def delete_contingent(
     phase_service: Annotated[
         ContingentPhaseService, Depends(Provide[Container.contingent_phase_service])
     ],
-    clock: Annotated[Callable[[], datetime], Depends(Provide[Container.clock])],
+    clock: Annotated[
+        Callable[[], datetime], Depends(Provide[Container.services.clock])
+    ],
     user: Annotated[User, Depends(Provide[Container.current_user])],
     nbs_access_service: Annotated[
         NBSAccessService, Depends(Provide[Container.nbs_access_service])

@@ -152,7 +152,7 @@ def create_orgunit(
 @inject
 def delete_org_unit(
     id: Annotated[int, Path(gt=0)],
-    settings: Annotated[SettingsService, Depends(Provide[Container.settings_service])],
+    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
     org_unit_repository: Annotated[
         OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
     ],
