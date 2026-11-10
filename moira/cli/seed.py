@@ -166,7 +166,7 @@ class SeedCommand(Command):
 
     def execute(self, arguments: Namespace) -> None:
         data = load_seed_data(arguments.file)
-        with self.container.session_factory() as session:
+        with self.container.db.session_factory() as session:
             stats = apply_seed_data(session=session, data=data)
             if arguments.dry_run:
                 session.rollback()

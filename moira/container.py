@@ -6,7 +6,6 @@ from dependency_injector.providers import (
     Container as NestedContainer,
 )
 from dependency_injector.providers import (
-    ContextLocalResource,
     ContextLocalSingleton,
     Factory,
     List,
@@ -14,11 +13,9 @@ from dependency_injector.providers import (
     Resource,
     Singleton,
 )
-from sqlmodel import Session
 from starlette.requests import Request
 
-from moira.db.database import Database
-from moira.db.session import request_session
+from moira.db.container import Container as DatabaseContainer
 from moira.repositories.container import Container as RepositoryContainer
 from moira.schemas import User
 from moira.services import (
@@ -90,14 +87,10 @@ class Container(DeclarativeContainer):
     services: ServiceContainer = NestedContainer(ServiceContainer)
 
     # Core services
-    database: Provider[Database] = Resource(
-        Database, url=services.settings.provided.get.call(env="DATABASE_URL")
-    )
     request_service: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
         StarletteRequestService
     )
     request: Provider[Request] = request_service.provided.get.call()
-    session_factory: Provider[Session] = Factory(Session, bind=database.provided.engine)
 
     # Auth services
     jwt_service: Provider[JWTService] = Singleton(
@@ -121,14 +114,14 @@ class Container(DeclarativeContainer):
         actor=ProviderCallable(actor_name, get_user=current_user.provider),
         clock=services.clock,
     )
-    session = ContextLocalResource(
-        request_session,
-        session_factory=session_factory.provider,
-        audit_trail=audit_trail.provider,
+    db: DatabaseContainer = NestedContainer(
+        DatabaseContainer,
+        url=services.settings.provided.get.call(env="DATABASE_URL"),
+        audit_trail=audit_trail,
     )
 
     repositories: RepositoryContainer = NestedContainer(
-        RepositoryContainer, session=session
+        RepositoryContainer, session=db.session
     )
 
     transaction_service: Provider[TransactionService] = Singleton(

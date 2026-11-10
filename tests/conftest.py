@@ -80,13 +80,13 @@ def container(settings, database):
         with (
             application_container.reset_singletons(),
             application_container.services.settings.override(settings),
-            application_container.database.override(database),
+            application_container.db.database.override(database),
         ):
             yield application_container
     finally:
-        application_container.session.shutdown()
+        application_container.db.session.shutdown()
         application_container.audit_log.shutdown()
-        application_container.database.shutdown()
+        application_container.db.database.shutdown()
         application_container.security.reset()
         application_container.request_service.reset()
         application_container.unwire()
@@ -115,7 +115,7 @@ def client(app):
 
 @pytest.fixture
 def nbs_access_service(app, database_session):
-    with app.state.container.session.override(database_session):
+    with app.state.container.db.session.override(database_session):
         return app.state.container.nbs_access_service()
 
 

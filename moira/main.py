@@ -60,7 +60,7 @@ app = FastAPI(
 )
 app.state.container = container
 
-app.add_middleware(DatabaseMiddleware, session=container.session)
+app.add_middleware(DatabaseMiddleware, session=container.db.session)
 app.add_middleware(RenewSessionMiddleware)
 app.add_middleware(RequestMiddleware)
 app.add_middleware(

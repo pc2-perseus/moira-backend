@@ -356,7 +356,7 @@ class FixtureCommand(Command):
     description = "Load fixture data for manual testing"
 
     def execute(self, arguments: Namespace) -> None:
-        with self.container.session_factory() as session:
+        with self.container.db.session_factory() as session:
             load_fixtures(session=session)
         print("Fixtures loaded.")
 

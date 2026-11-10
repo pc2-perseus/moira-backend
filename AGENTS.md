@@ -15,8 +15,10 @@ Layers, from request to database:
 - `repositories/`: queries and commits, one per model
 - `models/`: SQLModel tables; `schemas/`: request/response models
 
-`container.session` is one session per HTTP request and is audited. CLI commands use
-`session_factory` instead and are not audited. Directory overview: README, "Code structure".
+`container.db.session` is one session per HTTP request and is audited. CLI commands use
+`container.db.session_factory` instead and are not audited. The DB container receives
+its URL and audit-trail provider from the main container. Directory overview: README,
+"Code structure".
 
 ## Migrations
 

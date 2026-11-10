@@ -37,6 +37,12 @@ Paths are relative to `moira/`:
 Routes inject services and repositories with `Provide`, and the app stores its
 container at `app.state.container`. CLI commands inherit from `cli/base.py`'s `Command`.
 
+The DB container in `db/container.py` receives a URL and an audit-trail provider from
+the main container. It exposes `Container.db.database`, the audited request session
+`Container.db.session`, and `Container.db.session_factory` for unaudited CLI sessions.
+Repositories use the same request session; audit-log ownership remains in the main
+container.
+
 ## Checks
 
 dbmate is required for the retained test suite:
