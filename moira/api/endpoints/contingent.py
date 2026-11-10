@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Annotated
 
-from dependency_injector.wiring import Provide, inject
+from dependency_injector.wiring import Provide, Provider, inject
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from moira.container import Container
@@ -170,7 +170,7 @@ def create_contingent(
         ContingentValueService, Depends(Provide[Container.contingent_value_service])
     ],
     clock: Annotated[
-        Callable[[], datetime], Depends(Provide[Container.services.clock])
+        Callable[[], datetime], Depends(Provider[Container.services.clock])
     ],
     user: Annotated[User, Depends(Provide[Container.services.current_user])],
     nbs_access_service: Annotated[
@@ -246,7 +246,7 @@ def delete_contingent(
         ContingentPhaseService, Depends(Provide[Container.contingent_phase_service])
     ],
     clock: Annotated[
-        Callable[[], datetime], Depends(Provide[Container.services.clock])
+        Callable[[], datetime], Depends(Provider[Container.services.clock])
     ],
     user: Annotated[User, Depends(Provide[Container.services.current_user])],
     nbs_access_service: Annotated[

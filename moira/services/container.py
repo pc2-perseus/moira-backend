@@ -1,14 +1,10 @@
-from collections.abc import Callable
 from datetime import datetime
 
 from dependency_injector.containers import DeclarativeContainer
 from dependency_injector.providers import (
-    Callable as ProviderCallable,
-)
-from dependency_injector.providers import (
+    Callable,
     ContextLocalSingleton,
     Factory,
-    Object,
     Provider,
     Singleton,
 )
@@ -41,19 +37,19 @@ from moira.services.settings.pydantic import PydanticSettingsService
 class Container(DeclarativeContainer):
     settings: Provider[SettingsService] = Singleton(PydanticSettingsService)
     jwt: Provider[JWTService] = Singleton(PyJWTService, settings=settings)
-    clock: Provider[Callable[[], datetime]] = Object(utc_now)
+    clock: Provider[datetime] = Callable(utc_now)
 
     request: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
         StarletteRequestService
     )
-    current_request: Provider[Request] = ProviderCallable(
+    current_request: Provider[Request] = Callable(
         lambda request: request.get(), request=request
     )
 
     security: ContextLocalSingleton[Security] = ContextLocalSingleton(
         JwtSecurity, jwt_service=jwt, request=current_request
     )
-    current_user: Provider[User] = ProviderCallable(
+    current_user: Provider[User] = Callable(
         lambda security: security.get_user(), security=security
     )
 

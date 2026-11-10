@@ -71,9 +71,7 @@ EXPECTED = {
 @pytest.fixture(autouse=True)
 def frozen_clock(container):
     # before the start of the NBSContingent, so that the contingents start with it
-    with container.services.clock.override(
-        Object(lambda: datetime(2026, 11, 15, tzinfo=UTC))
-    ):
+    with container.services.clock.override(Object(datetime(2026, 11, 15, tzinfo=UTC))):
         yield
 
 
@@ -319,7 +317,7 @@ def after_change(client, container, scenario):
     nbs_headers = scenario["nbs_headers"]
     units = dict(scenario["units"])
 
-    with container.services.clock.override(Object(lambda: CHANGE_DAY)):
+    with container.services.clock.override(Object(CHANGE_DAY)):
         for key, name, short_code, parent_key in (
             ("schneidereith", "AG Schneidereith", "schneider", "theoretisch"),
             ("schmidt", "AG Schmidt", "schmidt", "praktisch"),
@@ -506,7 +504,7 @@ CONTINUED_IN_REDISTRIBUTION = {
 
 @pytest.fixture
 def after_redistribution(client, container, after_change):
-    with container.services.clock.override(Object(lambda: REDISTRIBUTION_DAY)):
+    with container.services.clock.override(Object(REDISTRIBUTION_DAY)):
         for unit_key, resource_key, share in REDISTRIBUTED_SHARES:
             field, unit = after_change["units"][unit_key]
             post(

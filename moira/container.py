@@ -1,15 +1,13 @@
 from dependency_injector.containers import DeclarativeContainer, WiringConfiguration
 from dependency_injector.providers import (
-    Callable as ProviderCallable,
-)
-from dependency_injector.providers import (
-    Container as NestedContainer,
-)
-from dependency_injector.providers import (
+    Callable,
     Factory,
     List,
     Provider,
     Resource,
+)
+from dependency_injector.providers import (
+    Container as NestedContainer,
 )
 
 from moira.db.container import Container as DatabaseContainer
@@ -73,8 +71,8 @@ class Container(DeclarativeContainer):
     audit_trail: Provider[AuditTrail] = Factory(
         AuditTrail,
         log=audit_log,
-        actor=ProviderCallable(actor_name, get_user=services.current_user.provider),
-        clock=services.clock,
+        actor=Callable(actor_name, get_user=services.current_user.provider),
+        clock=services.clock.provider,
     )
 
     db: DatabaseContainer = NestedContainer(
