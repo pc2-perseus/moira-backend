@@ -5,7 +5,7 @@ from moira.container import Container
 
 
 class RequestMiddleware:
-    """Middleware that initializes request service for each HTTP request."""
+    """Middleware that initializes the request store for each HTTP request."""
 
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -16,12 +16,12 @@ class RequestMiddleware:
             return
 
         container: Container = scope["app"].state.container
-        container.request_service.reset()
+        container.services.request_store.reset()
         request = Request(scope, receive=receive, send=send)
-        request_service = None
+        request_store = None
         try:
-            request_service = container.request_service()
-            request_service.set(request=request)
+            request_store = container.services.request_store()
+            request_store.set(request=request)
             try:
                 body = await request.body()
             except ClientDisconnect:
@@ -38,7 +38,7 @@ class RequestMiddleware:
 
             await self.app(scope, replay_receive, send)
         finally:
-            if request_service is not None:
-                request_service.set(request=None)
-            container.request_service.reset()
+            if request_store is not None:
+                request_store.set(request=None)
+            container.services.request_store.reset()
             await request.close()

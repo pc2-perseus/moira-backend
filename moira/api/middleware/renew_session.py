@@ -22,10 +22,10 @@ class RenewSessionMiddleware:
             return
 
         container: Container = scope["app"].state.container
-        container.security.reset()
+        container.services.security.reset()
         try:
             # Initialize here so worker threads share the request's security instance.
-            container.security()
+            container.services.security()
 
             async def send_response(message: Message) -> None:
                 if message["type"] == "http.response.start" and message["status"] < 400:
@@ -36,7 +36,7 @@ class RenewSessionMiddleware:
                     ):
                         renewal = self._get_renewal(
                             request=container.request(),
-                            jwt_service=container.jwt_service(),
+                            jwt_service=container.services.jwt(),
                         )
                         if renewal is not None:
                             token, expires = renewal
@@ -51,7 +51,7 @@ class RenewSessionMiddleware:
 
             await self.app(scope, receive, send_response)
         finally:
-            container.security.reset()
+            container.services.security.reset()
 
     def _get_renewal(
         self, request: Request, jwt_service: JWTService

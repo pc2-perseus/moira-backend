@@ -12,7 +12,7 @@ def test_user_contains_identity_and_grants(container):
         email="service@example.com",
         nbs_access={"01": ["02"]},
     )
-    container.request_service().set(
+    container.services.request_store().set(
         request=Request(
             {
                 "type": "http",
@@ -21,8 +21,10 @@ def test_user_contains_identity_and_grants(container):
         )
     )
 
-    user = container.security().get_user()
+    user = container.services.security().get_user()
 
+    assert container.request() is container.services.security().request
+    assert container.current_user() is user
     assert user.name == "Service"
     assert user.email == "service@example.com"
     assert user.nbs_access == {"01": ["02"]}
@@ -30,7 +32,7 @@ def test_user_contains_identity_and_grants(container):
 
 @pytest.mark.parametrize("authorization", [None, "", "Bearer moira_wrong"])
 def test_user_rejects_missing_and_invalid_token(container, authorization):
-    container.request_service().set(
+    container.services.request_store().set(
         request=Request(
             {
                 "type": "http",
@@ -41,4 +43,22 @@ def test_user_rejects_missing_and_invalid_token(container, authorization):
         )
     )
     with pytest.raises(UnauthorizedError):
-        container.security().get_user()
+        container.services.security().get_user()
+
+
+def test_main_request_override_reaches_security_and_current_user(container):
+    token = create_jwt(
+        sub="override",
+        name="Override user",
+        email="override@example.com",
+        nbs_access={},
+    )
+    request = Request(
+        {
+            "type": "http",
+            "headers": [(b"authorization", f"Bearer {token}".encode())],
+        }
+    )
+    with container.request.override(request):
+        assert container.services.security().request is request
+        assert container.current_user().name == "Override user"

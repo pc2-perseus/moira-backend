@@ -87,8 +87,8 @@ def container(settings, database):
         application_container.db.session.shutdown()
         application_container.audit_log.shutdown()
         application_container.db.database.shutdown()
-        application_container.security.reset()
-        application_container.request_service.reset()
+        application_container.services.security.reset()
+        application_container.services.request_store.reset()
         application_container.unwire()
 
 

@@ -51,7 +51,7 @@ class TokenCommand(Command):
             exp=now + timedelta(days=settings.get(env="SERVICE_TOKEN_LIFETIME_DAYS")),
             auth_time=int(now.timestamp()),
         )
-        jwt_service: JWTService = self.container.jwt_service()
+        jwt_service: JWTService = self.container.services.jwt()
         print(jwt_service.create_jwt(token=token))
 
 

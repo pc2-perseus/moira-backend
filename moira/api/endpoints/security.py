@@ -25,7 +25,7 @@ router = APIRouter(prefix="/security", tags=["Security"])
 @router.get("/login", response_class=RedirectResponse, status_code=307)
 @inject
 def login(
-    login_service: Annotated[LoginService, Depends(Provide[Container.login_service])],
+    login_service: Annotated[LoginService, Depends(Provide[Container.services.login])],
     settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
     keycloak_idp_hint="caai",
 ) -> RedirectResponse:
@@ -47,9 +47,9 @@ def login(
 @inject
 def login_callback(
     request: Request,
-    login_service: Annotated[LoginService, Depends(Provide[Container.login_service])],
+    login_service: Annotated[LoginService, Depends(Provide[Container.services.login])],
     settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
-    jwt_service: Annotated[JWTService, Depends(Provide[Container.jwt_service])],
+    jwt_service: Annotated[JWTService, Depends(Provide[Container.services.jwt])],
     state: str,
     code: str = "",
     error: str = "",
@@ -83,7 +83,7 @@ def me(
 @router.get("/logout", response_class=RedirectResponse, status_code=303)
 @inject
 def logout(
-    login_service: Annotated[LoginService, Depends(Provide[Container.login_service])],
+    login_service: Annotated[LoginService, Depends(Provide[Container.services.login])],
 ) -> RedirectResponse:
     response = RedirectResponse(url=login_service.logout_url(), status_code=303)
     remove_jwt_cookie(response)

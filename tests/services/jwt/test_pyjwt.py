@@ -35,7 +35,7 @@ def test_create_and_decode_jwt():
 
 
 def test_service_token_is_valid_for_one_year(container):
-    service = container.jwt_service()
+    service = container.services.jwt()
     now = _now()
     token = service.create_jwt(
         token=Token(
@@ -67,7 +67,7 @@ def test_service_token_is_valid_for_one_year(container):
 
 def test_unknown_service_tokens_are_invalid(container):
     with pytest.raises(jwt.InvalidTokenError):
-        container.jwt_service().decode_jwt(token="moira_unknown")
+        container.services.jwt().decode_jwt(token="moira_unknown")
 
 
 def test_create_jwt_caps_expiration_at_session_end():

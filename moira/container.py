@@ -6,12 +6,10 @@ from dependency_injector.providers import (
     Container as NestedContainer,
 )
 from dependency_injector.providers import (
-    ContextLocalSingleton,
     Factory,
     List,
     Provider,
     Resource,
-    Singleton,
 )
 from starlette.requests import Request
 
@@ -22,15 +20,8 @@ from moira.services import (
     AuditLog,
     ContingentPhaseService,
     ContingentValueService,
-    EntitlementService,
-    JWTService,
-    KeycloakService,
-    LoginService,
     NBSAccessService,
-    RequestService,
     ResourceAccessService,
-    Security,
-    TransactionService,
     UnitAccessService,
     ValidationService,
 )
@@ -41,17 +32,8 @@ from moira.services.contingent.repository import (
     RepositoryContingentPhaseService,
     RepositoryContingentValueService,
 )
-from moira.services.jwt.pyjwt import PyJWTService
-from moira.services.keycloak.keycloak import KeycloakOpenIDService
 from moira.services.nbs_access.repository import RepositoryNBSAccessService
-from moira.services.oidc.keycloak import (
-    HPCNRWEntitlementService,
-    KeycloakOIDCLoginService,
-    OIDCTransactionService,
-)
-from moira.services.request.starlette import StarletteRequestService
 from moira.services.resource_access.repository import RepositoryResourceAccessService
-from moira.services.security.jwt import JwtSecurity
 from moira.services.unit_access.repository import RepositoryUnitAccessService
 from moira.services.validation import ParentValidation
 from moira.services.validation.composite import CompositeValidationService
@@ -86,22 +68,11 @@ class Container(DeclarativeContainer):
 
     services: ServiceContainer = NestedContainer(ServiceContainer)
 
-    # Core services
-    request_service: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
-        StarletteRequestService
-    )
-    request: Provider[Request] = request_service.provided.get.call()
-
-    # Auth services
-    jwt_service: Provider[JWTService] = Singleton(
-        PyJWTService,
-        settings=services.settings,
-    )
-    security: ContextLocalSingleton[Security] = ContextLocalSingleton(
-        JwtSecurity, jwt_service=jwt_service, request=request
-    )
+    request: Provider[Request] = services.request_store.provided.get.call()
+    # Bind after request is defined so security also honors main-container overrides.
+    services.request.override(request)
     current_user: Provider[User] = ProviderCallable(
-        lambda security: security.get_user(), security=security
+        lambda security: security.get_user(), security=services.security
     )
 
     audit_log: Provider[AuditLog] = Resource(
@@ -122,25 +93,6 @@ class Container(DeclarativeContainer):
 
     repositories: RepositoryContainer = NestedContainer(
         RepositoryContainer, session=db.session
-    )
-
-    transaction_service: Provider[TransactionService] = Singleton(
-        OIDCTransactionService, settings=services.settings
-    )
-    keycloak_service: Provider[KeycloakService] = Factory(
-        KeycloakOpenIDService,
-        settings=services.settings,
-    )
-    entitlement_service: Provider[EntitlementService] = Factory(
-        HPCNRWEntitlementService
-    )
-    login_service: Provider[LoginService] = Factory(
-        KeycloakOIDCLoginService,
-        settings=services.settings,
-        jwt_service=jwt_service,
-        transactions=transaction_service,
-        keycloak=keycloak_service,
-        entitlements=entitlement_service,
     )
 
     # Business services
