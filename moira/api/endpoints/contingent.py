@@ -2,9 +2,10 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Annotated
 
-from dependency_injector.wiring import Provide, Provider, inject
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 
+from moira.api import Depends
 from moira.container import Container
 from moira.core.exceptions import ValidationError
 from moira.models import Contingent
@@ -81,22 +82,18 @@ def _research_unit_parent_id(
 @router.get("")
 @inject
 def get_contingents(
-    contingent_repository: Annotated[
-        ContingentRepository, Depends(Provide[Container.repositories.contingent])
-    ],
-    value_service: Annotated[
-        ContingentValueService, Depends(Provide[Container.contingent_value_service])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     # required for NBS users, optional filter for a Betreiberstandort
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
     nbs_contingent_id: Annotated[int | None, Query(gt=0)] = None,
+    contingent_repository: ContingentRepository = Depends(
+        Container.repositories.contingent
+    ),
+    value_service: ContingentValueService = Depends(Container.contingent_value_service),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ContingentsResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
         user=user, nbs_id=nbs_id
@@ -116,20 +113,16 @@ def get_contingents(
 @inject
 def get_contingent(
     id: Annotated[int, Path(gt=0)],
-    contingent_repository: Annotated[
-        ContingentRepository, Depends(Provide[Container.repositories.contingent])
-    ],
-    value_service: Annotated[
-        ContingentValueService, Depends(Provide[Container.contingent_value_service])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
+    contingent_repository: ContingentRepository = Depends(
+        Container.repositories.contingent
+    ),
+    value_service: ContingentValueService = Depends(Container.contingent_value_service),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ContingentResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
         user=user, nbs_id=nbs_id
@@ -153,36 +146,25 @@ def get_contingent(
 @inject
 def create_contingent(
     contingent: ContingentRequestModel,
-    nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
-    ],
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    validation_service: Annotated[
-        ValidationService[ContingentValidation],
-        Depends(Provide[Container.contingent_validator]),
-    ],
-    phase_service: Annotated[
-        ContingentPhaseService, Depends(Provide[Container.contingent_phase_service])
-    ],
-    value_service: Annotated[
-        ContingentValueService, Depends(Provide[Container.contingent_value_service])
-    ],
-    clock: Annotated[
-        Callable[[], datetime], Depends(Provider[Container.services.clock])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
-    ],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    nbs_contingent_repository: NBSContingentRepository = Depends(
+        Container.repositories.nbs_contingent
+    ),
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    validation_service: ValidationService[ContingentValidation] = Depends(
+        Container.contingent_validator
+    ),
+    phase_service: ContingentPhaseService = Depends(Container.contingent_phase_service),
+    value_service: ContingentValueService = Depends(Container.contingent_value_service),
+    clock: Callable[[], datetime] = Depends(Container.services.clock.provider),
+    user: User = Depends(Container.services.current_user),
+    nbs_access_service: NBSAccessService = Depends(Container.nbs_access_service),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ContingentResponse:
     # only NBS may change contingents; a Betreiberstandort has no NBS access
     nbs_access = nbs_access_service.get_access(user=user, nbs_id=nbs_id)
@@ -232,36 +214,27 @@ def create_contingent(
 @router.delete("", status_code=204)
 @inject
 def delete_contingent(
-    nbs_contingent_repository: Annotated[
-        NBSContingentRepository, Depends(Provide[Container.repositories.nbs_contingent])
-    ],
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    validation_service: Annotated[
-        ValidationService[ContingentValidation],
-        Depends(Provide[Container.contingent_unit_validator]),
-    ],
-    phase_service: Annotated[
-        ContingentPhaseService, Depends(Provide[Container.contingent_phase_service])
-    ],
-    clock: Annotated[
-        Callable[[], datetime], Depends(Provider[Container.services.clock])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
-    ],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
     nbs_contingent_id: Annotated[int, Query(gt=0)],
     org_unit_id: Annotated[int | None, Query(gt=0)] = None,
     research_unit_id: Annotated[int | None, Query(gt=0)] = None,
+    nbs_contingent_repository: NBSContingentRepository = Depends(
+        Container.repositories.nbs_contingent
+    ),
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    validation_service: ValidationService[ContingentValidation] = Depends(
+        Container.contingent_unit_validator
+    ),
+    phase_service: ContingentPhaseService = Depends(Container.contingent_phase_service),
+    clock: Callable[[], datetime] = Depends(Container.services.clock.provider),
+    user: User = Depends(Container.services.current_user),
+    nbs_access_service: NBSAccessService = Depends(Container.nbs_access_service),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> Response:
     nbs_access = nbs_access_service.get_access(user=user, nbs_id=nbs_id)
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(

@@ -28,3 +28,7 @@ dev = [
 testpaths = ["tests"]
 # the project is not installed as a package, so make `moira` importable
 pythonpath = ["."]
+
+[tool.ruff.lint.flake8-bugbear]
+# Dependency markers are intentionally constructed in endpoint parameter defaults.
+extend-immutable-calls = ["moira.api.Depends", "moira.api.dependencies.Depends"]

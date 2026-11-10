@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 
+from moira.api import Depends
 from moira.container import Container
 from moira.core.exceptions import ForbiddenError, NotFoundError, ValidationError
 from moira.models import ResearchUnit
@@ -33,14 +34,12 @@ def _check_parent_allowed(access: UnitAccess, parent_id: int | None) -> None:
 @router.get("")
 @inject
 def get_research_units_for_nbs_of_user(
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ResearchUnitsResponse:
     access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
 
@@ -57,13 +56,11 @@ def get_research_units_for_nbs_of_user(
 @inject
 def get_research_unit(
     id: Annotated[int, Path(gt=0)],
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ResearchUnitResponse:
     unit = research_unit_repository.find(id=id)
     if unit is None:
@@ -79,22 +76,18 @@ def get_research_unit(
 @inject
 def create_research_unit(
     research_unit: ResearchUnitRequestModel,
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    validation_service: Annotated[
-        ValidationService[ParentValidation],
-        Depends(Provide[Container.org_unit_validator]),
-    ],
-    short_code_validator: Annotated[
-        ValidationService[UnitShortCodeValidation],
-        Depends(Provide[Container.unit_short_code_validator]),
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    validation_service: ValidationService[ParentValidation] = Depends(
+        Container.org_unit_validator
+    ),
+    short_code_validator: ValidationService[UnitShortCodeValidation] = Depends(
+        Container.unit_short_code_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ResearchUnitResponse:
     access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     _check_parent_allowed(access, research_unit.parent_id)
@@ -119,15 +112,13 @@ def create_research_unit(
 @inject
 def delete_research_unit(
     id: Annotated[int, Path(gt=0)],
-    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    settings: SettingsService = Depends(Container.services.settings),
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> Response:
     if not settings.get(env="UNIT_DELETION_ENABLED"):
         raise ForbiddenError("Deleting units is disabled")
@@ -151,18 +142,15 @@ def delete_research_unit(
 def update_research_unit(
     id: Annotated[int, Path(gt=0)],
     research_unit: ResearchUnitUpdateModel,
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    validation_service: Annotated[
-        ValidationService[ParentValidation],
-        Depends(Provide[Container.org_unit_validator]),
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    validation_service: ValidationService[ParentValidation] = Depends(
+        Container.org_unit_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ResearchUnitResponse:
     access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     stored = research_unit_repository.find(id=id)

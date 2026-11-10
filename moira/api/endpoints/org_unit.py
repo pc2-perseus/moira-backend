@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, HTTPException, Path, Query, Response
 
+from moira.api import Depends
 from moira.container import Container
 from moira.core.exceptions import ForbiddenError, ValidationError
 from moira.models import OrgUnit
@@ -36,14 +37,10 @@ def _check_parent_allowed(access: UnitAccess, parent_id: int | None) -> None:
 @router.get("")
 @inject
 def get_org_units_for_nbs_of_user(
-    org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    org_unit_repository: OrgUnitRepository = Depends(Container.repositories.org_unit),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> OrgUnitsResponse:
     access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
 
@@ -60,13 +57,9 @@ def get_org_units_for_nbs_of_user(
 @inject
 def get_org_unit(
     id: Annotated[int, Path(gt=0)],
-    org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
+    org_unit_repository: OrgUnitRepository = Depends(Container.repositories.org_unit),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> OrgUnitResponse:
     unit = org_unit_repository.find(id=id)
     if unit is None:
@@ -82,17 +75,13 @@ def get_org_unit(
 @inject
 def get_research_units_for_org_unit(
     id: Annotated[int, Path(gt=0)],
-    org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
-    ],
-    research_unit_repository: Annotated[
-        ResearchUnitRepository, Depends(Provide[Container.repositories.research_unit])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    org_unit_repository: OrgUnitRepository = Depends(Container.repositories.org_unit),
+    research_unit_repository: ResearchUnitRepository = Depends(
+        Container.repositories.research_unit
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> ResearchUnitsResponse:
     access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     org_unit = org_unit_repository.find(id=id)
@@ -115,22 +104,16 @@ def get_research_units_for_org_unit(
 @inject
 def create_orgunit(
     org_unit: OrgUnitRequestModel,
-    org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
-    ],
-    validation_service: Annotated[
-        ValidationService[ParentValidation],
-        Depends(Provide[Container.org_unit_validator]),
-    ],
-    short_code_validator: Annotated[
-        ValidationService[UnitShortCodeValidation],
-        Depends(Provide[Container.unit_short_code_validator]),
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    org_unit_repository: OrgUnitRepository = Depends(Container.repositories.org_unit),
+    validation_service: ValidationService[ParentValidation] = Depends(
+        Container.org_unit_validator
+    ),
+    short_code_validator: ValidationService[UnitShortCodeValidation] = Depends(
+        Container.unit_short_code_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> OrgUnitResponse:
     access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     _check_parent_allowed(access, org_unit.parent_id)
@@ -152,15 +135,11 @@ def create_orgunit(
 @inject
 def delete_org_unit(
     id: Annotated[int, Path(gt=0)],
-    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
-    org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    settings: SettingsService = Depends(Container.services.settings),
+    org_unit_repository: OrgUnitRepository = Depends(Container.repositories.org_unit),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> Response:
     if not settings.get(env="UNIT_DELETION_ENABLED"):
         raise ForbiddenError("Deleting units is disabled")
@@ -184,18 +163,13 @@ def delete_org_unit(
 def update_org_unit(
     id: Annotated[int, Path(gt=0)],
     org_unit: OrgUnitUpdateModel,
-    org_unit_repository: Annotated[
-        OrgUnitRepository, Depends(Provide[Container.repositories.org_unit])
-    ],
-    validation_service: Annotated[
-        ValidationService[ParentValidation],
-        Depends(Provide[Container.org_unit_validator]),
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    unit_access_service: Annotated[
-        UnitAccessService, Depends(Provide[Container.unit_access_service])
-    ],
     nbs_id: Annotated[int, Query(gt=0)],
+    org_unit_repository: OrgUnitRepository = Depends(Container.repositories.org_unit),
+    validation_service: ValidationService[ParentValidation] = Depends(
+        Container.org_unit_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    unit_access_service: UnitAccessService = Depends(Container.unit_access_service),
 ) -> OrgUnitResponse:
     access = unit_access_service.get_access(user=user, nbs_id=nbs_id)
     stored = org_unit_repository.find(id=id)

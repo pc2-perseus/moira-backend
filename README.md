@@ -34,8 +34,15 @@ Paths are relative to `moira/`:
 | `container.py` | Dependency-injection configuration |
 | `main.py` | Application setup and lifecycle |
 
-Routes inject services and repositories with `Provide`, and the app stores its
-container at `app.state.container`. CLI commands inherit from `cli/base.py`'s `Command`.
+Routes import `Depends` from `moira.api` and inject container values using defaults,
+such as `user: User = Depends(Container.services.current_user)`. This helper wraps
+FastAPI's `Depends` around `Provide`; keep `@inject` on the endpoint. To inject a
+provider itself, use `Depends(Container.services.clock.provider)`. Declare request
+parameters before injected defaults, retaining `Annotated` for `Query` and `Path`
+validation. Ordinary function dependencies use FastAPI's `Depends` directly.
+
+The app stores its container at `app.state.container`. CLI commands inherit from
+`cli/base.py`'s `Command`.
 
 The services container exposes settings, clock, request storage, and authentication
 providers through `Container.services`: `settings`, `clock`, `request`,

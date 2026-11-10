@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, HTTPException, Path, Query
 
+from moira.api import Depends
 from moira.container import Container
 from moira.models import Resource
 from moira.repositories.resource import ResourceRepository
@@ -21,15 +22,13 @@ router = APIRouter(prefix="/resource", tags=["Resource"])
 @router.get("")
 @inject
 def get_resources(
-    resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.repositories.resource])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
     # only required for NBS users, a Betreiberstandort always gets its own resources
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
 ) -> ResourcesResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
         user=user, nbs_id=nbs_id
@@ -48,14 +47,12 @@ def get_resources(
 @inject
 def get_resource(
     id: Annotated[int, Path(gt=0)],
-    resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.repositories.resource])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
     nbs_id: Annotated[int | None, Query(gt=0)] = None,
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
 ) -> ResourceResponse:
     betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
         user=user, nbs_id=nbs_id
@@ -70,17 +67,14 @@ def get_resource(
 @inject
 def create_resource(
     resource: ResourceRequestModel,
-    resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.repositories.resource])
-    ],
-    validation_service: Annotated[
-        ValidationService[ResourceValidation],
-        Depends(Provide[Container.resource_validator]),
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    validation_service: ValidationService[ResourceValidation] = Depends(
+        Container.resource_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
 ) -> ResourceResponse:
     betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
         user=user
@@ -103,17 +97,14 @@ def create_resource(
 def update_resource(
     id: Annotated[int, Path(gt=0)],
     resource: ResourceRequestModel,
-    resource_repository: Annotated[
-        ResourceRepository, Depends(Provide[Container.repositories.resource])
-    ],
-    validation_service: Annotated[
-        ValidationService[ResourceValidation],
-        Depends(Provide[Container.resource_validator]),
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    resource_access_service: Annotated[
-        ResourceAccessService, Depends(Provide[Container.resource_access_service])
-    ],
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    validation_service: ValidationService[ResourceValidation] = Depends(
+        Container.resource_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
 ) -> ResourceResponse:
     betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
         user=user

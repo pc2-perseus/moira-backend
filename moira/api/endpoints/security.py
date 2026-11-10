@@ -1,10 +1,10 @@
-from typing import Annotated
 from urllib.parse import urlparse
 
-from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Request
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, Request
 from starlette.responses import RedirectResponse
 
+from moira.api import Depends
 from moira.api.cookie import (
     COOKIE_OIDC_MAX_AGE,
     COOKIE_OIDC_NAME,
@@ -25,9 +25,9 @@ router = APIRouter(prefix="/security", tags=["Security"])
 @router.get("/login", response_class=RedirectResponse, status_code=307)
 @inject
 def login(
-    login_service: Annotated[LoginService, Depends(Provide[Container.services.login])],
-    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
     keycloak_idp_hint="caai",
+    login_service: LoginService = Depends(Container.services.login),
+    settings: SettingsService = Depends(Container.services.settings),
 ) -> RedirectResponse:
     url, cookie = login_service.start(idp_hint=keycloak_idp_hint)
     response = RedirectResponse(url=url)
@@ -47,13 +47,13 @@ def login(
 @inject
 def login_callback(
     request: Request,
-    login_service: Annotated[LoginService, Depends(Provide[Container.services.login])],
-    settings: Annotated[SettingsService, Depends(Provide[Container.services.settings])],
-    jwt_service: Annotated[JWTService, Depends(Provide[Container.services.jwt])],
     state: str,
     code: str = "",
     error: str = "",
     error_description: str = "",
+    login_service: LoginService = Depends(Container.services.login),
+    settings: SettingsService = Depends(Container.services.settings),
+    jwt_service: JWTService = Depends(Container.services.jwt),
 ) -> RedirectResponse:
     token = login_service.complete(
         raw_cookie=request.cookies.get(COOKIE_OIDC_NAME),
@@ -74,7 +74,7 @@ def login_callback(
 @router.get("/me")
 @inject
 def me(
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
+    user: User = Depends(Container.services.current_user),
 ) -> UserResponse:
     return UserResponse(user=user)
 
@@ -83,7 +83,7 @@ def me(
 @router.get("/logout", response_class=RedirectResponse, status_code=303)
 @inject
 def logout(
-    login_service: Annotated[LoginService, Depends(Provide[Container.services.login])],
+    login_service: LoginService = Depends(Container.services.login),
 ) -> RedirectResponse:
     response = RedirectResponse(url=login_service.logout_url(), status_code=303)
     remove_jwt_cookie(response)

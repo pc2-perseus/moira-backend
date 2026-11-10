@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Path
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, Path
 
+from moira.api import Depends
 from moira.container import Container
 from moira.core.exceptions import ForbiddenError, NotFoundError
 from moira.repositories.nbs import NBSRepository
@@ -20,10 +21,8 @@ router = APIRouter(prefix="/nbs", tags=["NBS"])
 @router.get("")
 @inject
 def get(
-    nbs_repository: Annotated[
-        NBSRepository, Depends(Provide[Container.repositories.nbs])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
+    nbs_repository: NBSRepository = Depends(Container.repositories.nbs),
+    user: User = Depends(Container.services.current_user),
 ) -> NBSListResponse:
     # a Betreiberstandort sees all NBS assigned to it, an NBS only its own
     if user.betreiberstandort is not None:
@@ -38,10 +37,8 @@ def get(
 @inject
 def get_nbs(
     id: Annotated[int, Path(gt=0)],
-    nbs_repository: Annotated[
-        NBSRepository, Depends(Provide[Container.repositories.nbs])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
+    nbs_repository: NBSRepository = Depends(Container.repositories.nbs),
+    user: User = Depends(Container.services.current_user),
 ) -> NBSResponse:
     nbs = nbs_repository.find(id=id)
     if nbs is None:
@@ -63,13 +60,9 @@ def get_nbs(
 def set_authorized_group_id(
     id: Annotated[int, Path(gt=0)],
     body: NBSAuthorizedGroupIdRequestModel,
-    nbs_repository: Annotated[
-        NBSRepository, Depends(Provide[Container.repositories.nbs])
-    ],
-    user: Annotated[User, Depends(Provide[Container.services.current_user])],
-    nbs_access_service: Annotated[
-        NBSAccessService, Depends(Provide[Container.nbs_access_service])
-    ],
+    nbs_repository: NBSRepository = Depends(Container.repositories.nbs),
+    user: User = Depends(Container.services.current_user),
+    nbs_access_service: NBSAccessService = Depends(Container.nbs_access_service),
 ) -> NBSResponse:
     # raises 404 for an unknown NBS and 403 without a grant for it
     nbs_access = nbs_access_service.get_access(user=user, nbs_id=id)
