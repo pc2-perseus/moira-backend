@@ -34,11 +34,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container: Container = app.state.container
     try:
         container.wire()
-        await container.init_resources(Resource)
+        container.init_resources(Resource)
         yield
     finally:
         try:
-            await container.shutdown_resources(Resource)
+            container.shutdown_resources(Resource)
         finally:
             container.unwire()
 

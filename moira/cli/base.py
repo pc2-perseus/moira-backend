@@ -37,9 +37,9 @@ class Command(ABC):
         try:
             self.container.settings_service()
             try:
-                await self.container.init_resources(Resource)
+                self.container.init_resources(Resource)
                 self.execute(arguments=arguments)
             finally:
-                await self.container.shutdown_resources(Resource)
+                self.container.shutdown_resources(Resource)
         finally:
             self.container.unwire()

@@ -68,7 +68,8 @@ def deletion_disabled(settings: StaticSettingsService) -> None:
 def database(settings, dbmate):
     url = settings.get(env="DATABASE_URL")
     dbmate(Path(sqlalchemy_url(url).database))
-    return Database(url=url)
+    with Database(url=url) as database:
+        yield database
 
 
 # The container is shared by all tests: shut down every new Resource provider in the
@@ -85,6 +86,7 @@ def container(settings, database):
     finally:
         application_container.session.shutdown()
         application_container.audit_log.shutdown()
+        application_container.database.shutdown()
         application_container.security.reset()
         application_container.request_service.reset()
         application_container.unwire()

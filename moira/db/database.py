@@ -1,4 +1,3 @@
-from collections.abc import AsyncIterator
 from contextlib import AbstractContextManager
 from types import TracebackType
 from typing import Self
@@ -55,9 +54,3 @@ class Database(AbstractContextManager["Database"]):
 
     def session(self) -> Session:
         return Session(bind=self.engine)
-
-
-async def database_lifecycle(database: Database) -> AsyncIterator[Database]:
-    """Own the connection lifetime without making database consumers asynchronous."""
-    with database:
-        yield database

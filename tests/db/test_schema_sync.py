@@ -13,8 +13,7 @@ import moira.models  # noqa: F401  (registers all tables on the metadata)
 
 @pytest.fixture
 def inspector(database):
-    with database:
-        yield inspect(database.engine)
+    return inspect(database.engine)
 
 
 def _unique_keys(table_name, inspector=None, table=None):

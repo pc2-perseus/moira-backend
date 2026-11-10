@@ -21,7 +21,7 @@ from dependency_injector.providers import (
 from sqlmodel import Session
 from starlette.requests import Request
 
-from moira.db.database import Database, database_lifecycle
+from moira.db.database import Database
 from moira.db.session import request_session
 from moira.repositories.container import Container as RepositoryContainer
 from moira.schemas import User
@@ -95,11 +95,8 @@ class Container(DeclarativeContainer):
 
     # Core services
     settings_service: Provider[SettingsService] = Singleton(PydanticSettingsService)
-    database: Provider[Database] = Singleton(
+    database: Provider[Database] = Resource(
         Database, url=settings_service.provided.get.call(env="DATABASE_URL")
-    )
-    database_lifecycle: Provider[Database] = Resource(
-        database_lifecycle, database=database
     )
     request_service: ContextLocalSingleton[RequestService] = ContextLocalSingleton(
         StarletteRequestService
@@ -136,7 +133,6 @@ class Container(DeclarativeContainer):
         audit_trail=audit_trail.provider,
     )
 
-    # Repositories
     repositories: RepositoryContainer = NestedContainer(
         RepositoryContainer, session=session
     )
