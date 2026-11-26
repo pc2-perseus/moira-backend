@@ -18,4 +18,5 @@ ENV DATABASE_URL=sqlite:var/database.db
 
 # Apply migrations before running the application.
 ENTRYPOINT ["/app/containerEntrypoint.sh"]
-CMD ["/app/.venv/bin/fastapi", "run", "moira/main.py", "--port", "9090", "--host", "0.0.0.0"]
+# ROOT_PATH: prefix of a reverse proxy that strips it, e.g. /api. Empty without a prefix.
+CMD ["/bin/sh", "-c", "exec /app/.venv/bin/fastapi run moira/main.py --port 9090 --host 0.0.0.0 --root-path \"${ROOT_PATH:-}\""]

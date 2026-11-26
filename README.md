@@ -76,7 +76,8 @@ docker run --rm -p 9090:9090 --env-file .env \
 
 Startup runs `dbmate up` before FastAPI. The volume persists the SQLite database.
 The API and docs are at http://localhost:9090 and http://localhost:9090/docs.
-For a proxy that strips `/api`, pass `--root-path /api` to `fastapi run` or `fastapi dev`.
+For a proxy that strips `/api`, set `ROOT_PATH=/api` on the container; it is passed to
+`fastapi run --root-path`. Outside Docker, pass `--root-path /api` yourself.
 
 ## Local authentication environment
 
@@ -376,6 +377,7 @@ from the RegApp documentation and has not been confirmed against
 | `JWT_SECRET_KEY`         | random secret with at least 32 bytes                                                               |
 | `DATABASE_URL`           | dbmate-style SQLite URL, e.g. `sqlite:var/database.db`; persist `/app/var` with a volume in Docker |
 | `UNIT_DELETION_ENABLED`  | `true` allows deleting org units and research units; default `false`, keep it off in production    |
+| `ROOT_PATH`              | optional, Docker only; prefix of a reverse proxy that strips it, e.g. `/api`                       |
 
 The backend sets its cookies with the `Secure` flag, so backend and frontend
 must be served over HTTPS.
