@@ -3,3 +3,9 @@
 .idea
 *.html
 __pycache__
+database.db
+.env
+.env.*
+!.env.dist
+var/*
+!var/.gitkeep

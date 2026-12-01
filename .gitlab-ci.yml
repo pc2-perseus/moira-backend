@@ -26,6 +26,18 @@ ruff-format:
 pytest:
   stage: test
   image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+  variables:
+    DBMATE_VERSION: "2.37.0"
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends curl ca-certificates
+    - |
+      case "$(uname -m)" in
+        x86_64) dbmate_arch=amd64 ;;
+        aarch64|arm64) dbmate_arch=arm64 ;;
+        *) echo "Unsupported dbmate architecture"; exit 1 ;;
+      esac
+      curl -fsSL --retry 3 "https://github.com/amacneil/dbmate/releases/download/v${DBMATE_VERSION}/dbmate-linux-${dbmate_arch}" -o /usr/local/bin/dbmate
+      chmod +x /usr/local/bin/dbmate
   script:
     - uv sync --frozen
     - uv run pytest
@@ -35,7 +47,9 @@ build-container-image:
   image: docker.io/library/docker:29.1.3-cli
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" "$CI_REGISTRY" --password-stdin
-    - docker build --pull -t "$CONTAINER_IMAGE_NAME" .
+    # Without attestations the push is a plain image manifest instead of an OCI index,
+    # whose size the GitLab registry UI shows as 0 B.
+    - docker build --pull --provenance=false --sbom=false -t "$CONTAINER_IMAGE_NAME" .
     - docker push "$CONTAINER_IMAGE_NAME"
   after_script:
     - docker logout "$CI_REGISTRY"

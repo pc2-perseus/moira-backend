@@ -197,6 +197,50 @@
       }
     },
     {
+      "username": "pc-siegen",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "pc-siegen@example.com",
+      "firstName": "Pascal",
+      "lastName": "Siegen",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "moira-password",
+          "temporary": false
+        }
+      ],
+      "attributes": {
+        "eduperson_entitlement": [
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000042-5:rname=hpc_project_pc:cid=01-01-000002:cname=AC-SI-Fluid-Dynamics#idp.uni-siegen.example",
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000040-9:rname=hpc_project_member:cid=01-01-000002:cname=AC-SI-Fluid-Dynamics#idp.uni-siegen.example"
+        ]
+      }
+    },
+    {
+      "username": "pi-multi",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "pi-multi@example.com",
+      "firstName": "Petra",
+      "lastName": "Multi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "moira-password",
+          "temporary": false
+        }
+      ],
+      "attributes": {
+        "eduperson_entitlement": [
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000041-7:rname=hpc_project_pi:cid=01-01-000001:cname=AC-SI-Computational-Sensing#idp.uni-siegen.example",
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000042-5:rname=hpc_project_pc:cid=01-01-000003:cname=AC-SI-Materials#idp.uni-siegen.example",
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000041-7:rname=hpc_project_pi:cid=01-02-000002:cname=AC-SI-Fluid-Dynamics-NBS-02#idp.uni-siegen.example",
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000040-9:rname=hpc_project_member:cid=01-01-000004:cname=AC-SI-Member-Only#idp.uni-siegen.example"
+        ]
+      }
+    },
+    {
       "username": "no-entitlements",
       "enabled": true,
       "emailVerified": true,
@@ -210,6 +254,27 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "staff-multi",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "staff-multi@example.com",
+      "firstName": "Multi",
+      "lastName": "NBS",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "moira-password",
+          "temporary": false
+        }
+      ],
+      "attributes": {
+        "eduperson_entitlement": [
+          "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole:rid=10000043-3:rname=hpc_support_staff:cid=02-01-000000:cname=Uni-Siegen-HPC-Support",
+          "urn:geant:dfn.de:idm.nrw:uni-muenster:contextrole:rid=10000043-3:rname=hpc_support_staff:cid=01-02-000000:cname=Uni-Muenster-HPC-Support"
+        ]
+      }
     }
   ],
   "components": {

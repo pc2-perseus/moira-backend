@@ -1,0 +1,142 @@
+from typing import Annotated
+
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, HTTPException, Path, Query
+
+from moira.api import Depends
+from moira.container import Container
+from moira.models import NBSContingent
+from moira.repositories.nbs_contingent import NBSContingentRepository
+from moira.schemas import (
+    NBSContingentRequestModel,
+    NBSContingentResponse,
+    NBSContingentsResponse,
+    User,
+)
+from moira.services import ResourceAccessService, ValidationService
+from moira.services.validation.nbs_contingent import NBSContingentValidation
+
+router = APIRouter(prefix="/nbs-contingent", tags=["NBSContingent"])
+
+
+@router.get("")
+@inject
+def get_nbs_contingents(
+    # required for NBS users, optional filter for a Betreiberstandort
+    nbs_id: Annotated[int | None, Query(gt=0)] = None,
+    nbs_contingent_repository: NBSContingentRepository = Depends(
+        Container.repositories.nbs_contingent
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> NBSContingentsResponse:
+    betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
+        user=user, nbs_id=nbs_id
+    )
+
+    return NBSContingentsResponse.model_validate(
+        {
+            "nbs_contingents": nbs_contingent_repository.find_by(
+                betreiberstandort_ids=betreiberstandort_ids, nbs_id=nbs_id
+            )
+        }
+    )
+
+
+@router.get("/{id}")
+@inject
+def get_nbs_contingent(
+    id: Annotated[int, Path(gt=0)],
+    nbs_id: Annotated[int | None, Query(gt=0)] = None,
+    nbs_contingent_repository: NBSContingentRepository = Depends(
+        Container.repositories.nbs_contingent
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> NBSContingentResponse:
+    betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
+        user=user, nbs_id=nbs_id
+    )
+    nbs_contingent = nbs_contingent_repository.find(id=id)
+    if (
+        nbs_contingent is None
+        or nbs_contingent.betreiberstandort_id not in betreiberstandort_ids
+        or (nbs_id is not None and nbs_contingent.nbs_id != nbs_id)
+    ):
+        raise HTTPException(status_code=404, detail="NBSContingent not found")
+    return NBSContingentResponse.model_validate({"nbs_contingent": nbs_contingent})
+
+
+@router.post("")
+@inject
+def create_nbs_contingent(
+    nbs_contingent: NBSContingentRequestModel,
+    nbs_contingent_repository: NBSContingentRepository = Depends(
+        Container.repositories.nbs_contingent
+    ),
+    validation_service: ValidationService[NBSContingentValidation] = Depends(
+        Container.nbs_contingent_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> NBSContingentResponse:
+    betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
+        user=user
+    )
+    validation_service.validate(
+        value=NBSContingentValidation(
+            betreiberstandort_id=betreiberstandort_id,
+            nbs_id=nbs_contingent.nbs_id,
+            resource_id=nbs_contingent.resource_id,
+        )
+    )
+    saved = nbs_contingent_repository.save(
+        entity=NBSContingent.model_validate(
+            nbs_contingent, update={"betreiberstandort_id": betreiberstandort_id}
+        )
+    )
+    return NBSContingentResponse.model_validate({"nbs_contingent": saved})
+
+
+@router.put("/{id}")
+@inject
+def update_nbs_contingent(
+    id: Annotated[int, Path(gt=0)],
+    nbs_contingent: NBSContingentRequestModel,
+    nbs_contingent_repository: NBSContingentRepository = Depends(
+        Container.repositories.nbs_contingent
+    ),
+    validation_service: ValidationService[NBSContingentValidation] = Depends(
+        Container.nbs_contingent_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> NBSContingentResponse:
+    betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
+        user=user
+    )
+    stored = nbs_contingent_repository.find(id=id)
+    if stored is None or stored.betreiberstandort_id != betreiberstandort_id:
+        raise HTTPException(status_code=404, detail="NBSContingent not found")
+    validation_service.validate(
+        value=NBSContingentValidation(
+            betreiberstandort_id=betreiberstandort_id,
+            nbs_id=nbs_contingent.nbs_id,
+            resource_id=nbs_contingent.resource_id,
+            stored=stored,
+            value=nbs_contingent.value,
+            start_date=nbs_contingent.start_date,
+            end_date=nbs_contingent.end_date,
+        )
+    )
+    stored.sqlmodel_update(nbs_contingent.model_dump())
+    saved = nbs_contingent_repository.save(entity=stored)
+    return NBSContingentResponse.model_validate({"nbs_contingent": saved})

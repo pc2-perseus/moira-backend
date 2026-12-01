@@ -1,16 +1,83 @@
 # Moira Backend
 
-## Docker
+## Local development
 
-Build and run the FastAPI app:
+Install [dbmate](https://github.com/amacneil/dbmate#installation)
+(`brew install dbmate` on macOS), then run from this directory:
+
+```sh
+cp .env.dist .env
+uv sync --frozen
+dbmate up
+uv run fastapi dev moira/main.py --port 9090
+```
+
+The app, CLI commands, and dbmate load `.env` automatically; environment variables
+override it. `DATABASE_URL` uses dbmate's SQLite format: `sqlite:var/database.db`
+or an absolute path such as `sqlite:/data/database.db`.
+Start the [local authentication environment](#local-authentication-environment) for login.
+
+## Code structure
+
+Paths are relative to `moira/`:
+
+| Path | Purpose |
+|---|---|
+| `api/` | Routes, middleware, and HTTP handling |
+| `cli/` | Token and fixture commands |
+| `core/` | Shared constants and exceptions |
+| `db/` | Database connections and sessions |
+| `models/` | Database entities |
+| `schemas/` | Request, response, and token schemas |
+| `repositories/` | Queries and persistence |
+| `services/` | Service interfaces and implementations |
+| `container.py` | Dependency-injection configuration |
+| `main.py` | Application setup and lifecycle |
+
+Routes import `Depends` from `moira.api` and inject container values using defaults,
+such as `user: User = Depends(Container.services.current_user)`. This helper wraps
+FastAPI's `Depends` around `Provide`; keep `@inject` on the endpoint. To inject a
+provider itself, use `Depends(Container.services.clock.provider)`. Declare request
+parameters before injected defaults, retaining `Annotated` for `Query` and `Path`
+validation. Ordinary function dependencies use FastAPI's `Depends` directly.
+
+The app stores its container at `app.state.container`. CLI commands inherit from
+`cli/base.py`'s `Command`.
+
+The services container exposes settings, clock, request storage, and authentication
+providers through `Container.services`: `settings`, `clock`, `request`,
+`current_request`, `jwt`, `security`, `current_user`, `transactions`, `keycloak`,
+`entitlements`, and `login`. The `current_request` and `current_user` callable providers
+resolve the current request and authenticated user on demand. Middleware resets
+the nested request store and security for each request.
+
+The DB container in `db/container.py` receives a URL and an audit-trail provider from
+the main container. It exposes `Container.db.database`, the audited request session
+`Container.db.session`, and `Container.db.session_factory` for unaudited CLI sessions.
+Repositories use the same request session; audit-log ownership remains in the main
+container.
+
+## Checks
+
+dbmate is required for the retained test suite:
+
+```sh
+uv run pytest
+uv run ruff check .
+```
+
+## Docker
 
 ```sh
 docker build -t moira-backend .
-docker run --rm -p 9090:9090 moira-backend
+docker run --rm -p 9090:9090 --env-file .env \
+  -v moira-data:/app/var moira-backend
 ```
 
-The app is available at http://localhost:9090 and the API docs at
-http://localhost:9090/docs. The image installs dependencies from `uv.lock`.
+Startup runs `dbmate up` before FastAPI. The volume persists the SQLite database.
+The API and docs are at http://localhost:9090 and http://localhost:9090/docs.
+For a proxy that strips `/api`, set `ROOT_PATH=/api` on the container; it is passed to
+`fastapi run --root-path`. Outside Docker, pass `--root-path /api` yourself.
 
 ## Local authentication environment
 
@@ -35,22 +102,31 @@ provider -> user logs in at the (mock) Community AAI. The Moira realm copies
 and adds it as a multi-valued claim to the ID token, access token, and userinfo
 response of `moira-backend`.
 
-| Service                | URL                                         | Credentials                         |
-|------------------------|---------------------------------------------|-------------------------------------|
-| Keycloak admin console | http://localhost:8080/admin/                | `admin` / `admin`                   |
-| Moira account console  | http://localhost:8080/realms/Moira/account/ | Select the Community AAI, then a mock user |
-| Mock CAAI users        | http://localhost:8080/admin/master/console/#/caai-mock/users | see below      |
+| Service                | URL                                                          | Credentials                                |
+|------------------------|--------------------------------------------------------------|--------------------------------------------|
+| Keycloak admin console | http://localhost:8080/admin/                                 | `admin` / `admin`                          |
+| Moira account console  | http://localhost:8080/realms/Moira/account/                  | Select the Community AAI, then a mock user |
+| Mock CAAI users        | http://localhost:8080/admin/master/console/#/caai-mock/users | see below                                  |
 
 ### Mock users
 
 All mock users have the password `moira-password`.
 
-| Username          | Entitlements                                                                          |
-|-------------------|---------------------------------------------------------------------------------------|
-| `staff-siegen`    | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement |
-| `staff-muenster`  | `hpc_support_staff` for CID `01-02-000000`                                            |
-| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role       |
-| `no-entitlements` | none (the claim is absent from the token)                                             |
+| Username          | Entitlements                                                                                                     |
+|-------------------|------------------------------------------------------------------------------------------------------------------|
+| `staff-siegen`    | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement                    |
+| `staff-muenster`  | `hpc_support_staff` for CID `01-02-000000`                                                                       |
+| `staff-multi`     | `hpc_support_staff` for CIDs `02-01-000000` and `01-02-000000`: NBS 01 with provider 02, NBS 02 with provider 01 |
+| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorized_group_id` `000001` |
+| `pc-siegen`       | `hpc_project_pc` and `hpc_project_member` for CID `01-01-000002`, no staff role: restricted to project `000002`  |
+| `pi-multi`        | PI for `01-01-000001` and `01-02-000002`, PC for `01-01-000003`, member only for `01-01-000004` (grants nothing): NBS 01 projects `000001` and `000003`, NBS 02 project `000002` |
+| `no-entitlements` | none (the claim is absent from the token)                                                                        |
+
+Users with `hpc_support_staff` (`10000043-3`) have full access to their NBS. Users with
+`hpc_project_pi` (`10000041-7`) or `hpc_project_pc` (`10000042-5`) can log in as well, but
+only see the OrgUnits (and their descendants) whose `authorized_group_id` equals the
+project part of one of their PI/PC CIDs. These group IDs are stored per NBS in the JWT
+claim `authorized_group_ids`; an NBS with a staff entitlement is never restricted.
 
 Entitlements follow the HPC.nrw context role format:
 
@@ -76,15 +152,15 @@ browser-facing URLs; replacing them with `127.0.0.1` can break the login flow.
 
 ### Backend integration settings
 
-| Setting                | Value                                                                 |
-|------------------------|-----------------------------------------------------------------------|
-| Realm                  | `Moira` (case-sensitive)                                              |
-| OIDC issuer            | `http://localhost:8080/realms/Moira`                                  |
-| OIDC discovery         | `http://localhost:8080/realms/Moira/.well-known/openid-configuration` |
-| Client ID              | `moira-backend`                                                       |
-| Client secret          | `moira-dev-secret`                                                    |
-| Allowed callback       | `http://localhost:9090/security/callback`                             |
-| Identity provider hint | `kc_idp_hint=caai`                                                    |
+| Setting                | Value                                                                  |
+|------------------------|------------------------------------------------------------------------|
+| Realm                  | `Moira` (case-sensitive)                                               |
+| OIDC issuer            | `http://localhost:8080/realms/Moira`                                   |
+| OIDC discovery         | `http://localhost:8080/realms/Moira/.well-known/openid-configuration`  |
+| Client ID              | `moira-backend`                                                        |
+| Client secret          | `moira-dev-secret`                                                     |
+| Allowed callback       | `http://localhost:9090/security/callback`                              |
+| Identity provider hint | `kc_idp_hint=caai`                                                     |
 | Entitlement claim      | `eduperson_entitlement` (list of strings, absent if the user has none) |
 
 The mock realm's client for the broker is `moira-keycloak` with the secret
@@ -97,10 +173,14 @@ curl -s http://localhost:8080/realms/caai-mock/protocol/openid-connect/token \
   -d username=staff-siegen -d password=moira-password -d scope="openid voperson"
 ```
 
-The backend client uses the authorization code flow. `/security/login`
-redirects to Keycloak with the `caai` hint; the callback in
-`moira/features/security/router.py` does not yet implement the token exchange
-or token validation.
+The backend uses the authorization code flow. `/security/login` redirects to
+Keycloak; the callback validates the response, sets the JWT cookie, and redirects
+to `FRONTEND_URL` (http://localhost:5173/ locally). Use `localhost` for both apps.
+
+For logout, allow the exact `FRONTEND_URL` in the **Moira** realm client's
+**Valid post logout redirect URIs**. The **caai-mock** realm's `moira-keycloak`
+client also needs `http://localhost:8080/realms/Moira/broker/caai/endpoint/logout_response`.
+Update persisted client settings in the admin console when changing these URLs.
 
 ### Stop and reset
 
@@ -110,8 +190,8 @@ docker compose down
 
 Realm configuration and brokered users persist in the `keycloak-data` volume.
 Keycloak skips startup imports when the realm already exists. To apply edits to
-the realm files in `dev/keycloak` from scratch, remove the development volume
-(this deletes the local realms and users), then restart:
+the realm files in `dev/keycloak` from scratch, remove the development volume (this deletes the local realms and users),
+then restart:
 
 ```sh
 docker compose down -v
@@ -121,6 +201,118 @@ docker compose up -d --wait
 This environment is for local development. Its HTTP port binds to loopback,
 and its passwords and client secrets are intentionally public test values. Do
 not reuse them in a deployed environment.
+
+## API
+
+See `/docs` or `/openapi.json` for the full contract. Protected routes accept
+the same JWT via the `jwt_data` cookie or `Authorization: Bearer <JWT>`;
+a supplied Authorization header takes precedence.
+
+Use `/nbs` to discover accessible sites, then request each site's flat records:
+
+```text
+GET /org-unit?nbs_id=1
+GET /research-unit?nbs_id=1
+GET /betreiberstandorte?nbs_id=1
+```
+
+Responses use wrappers such as `{"org-units": [...]}`; the frontend builds the tree.
+
+NBS records are read-only except for the authorized group ID (the 6-digit project part
+of a CID, meant for PIs/PCs without a staff role). Set or change it with
+`PUT /nbs/{id}/authorized-group-id` and the body `{"authorized_group_id": "000001"}`;
+`null` clears it. The field is required in the body. The caller needs a grant for that NBS.
+The token's `nbs_access` grants control reads and writes. `/admin` routes were removed;
+clients use the routes above, and legacy provider-scoped JWTs must be regenerated.
+
+## CLI commands
+
+Commands read `.env` and initialize the database connection.
+Generate a fixed-expiry JWT with explicit identity and grants:
+
+```sh
+uv run python -m moira.cli.token \
+  --subject external-service \
+  --name "External Service" \
+  --email service@example.org \
+  --nbs-access '{"01":["01","02"],"02":["03"]}'
+```
+
+Grants map NBS codes to provider codes, preserving leading zeros. The command prints
+only the JWT. `SERVICE_TOKEN_LIFETIME_DAYS` defaults to 365.
+Use `--authorized-group-ids '{"01":["000001"]}'` with `--nbs-access` to restrict
+access to the subtrees granted by these group IDs.
+A token for a Betreiberstandort (e.g. to manage its resources) is generated with
+`--betreiberstandort 01` instead of `--nbs-access`; the two options are mutually exclusive.
+Browser login tokens renew within `SESSION_MAX_SECONDS`; generated tokens do not renew.
+
+Load fixture data matching the mock users; repeated runs are safe:
+
+```sh
+dbmate up
+uv run python -m moira.cli.fixture
+```
+
+Import base data (Betreiberstandorte, NBS and which NBS may use which Betreiberstandort)
+from a YAML file kept outside the repository:
+
+```yaml
+betreiberstandorte:
+  - {id_for_cid: "01", name: "Standort Alpha", short_code: "ALPHA"}
+nbs:
+  - id_for_cid: "01"
+    name: "Universität Siegen"
+    short_code: "UNI-SI"
+    authorized_group_id: "000001"   # optional, project part of a CID (6 digits)
+    betreiberstandorte: ["01"]   # references id_for_cid of the Betreiberstandorte
+```
+
+```sh
+dbmate up
+uv run python -m moira.cli.seed --file stammdaten.yaml --dry-run   # validate and report only
+uv run python -m moira.cli.seed --file stammdaten.yaml
+```
+
+Entries are matched by `id_for_cid` (two digits); existing ones get `name`,
+`short_code` and `authorized_group_id` updated (an omitted `authorized_group_id`
+clears it), missing links are added, nothing is deleted. The whole import
+runs in one transaction, so invalid files change nothing.
+
+## Audit log
+
+Every change to OrgUnits, ResearchUnits, NBSContingents and Contingents made through the
+API is written to a dedicated audit log file (`AUDIT_LOG_PATH`, default `var/audit.log`).
+The file contains nothing but audit entries. Changes by the CLI commands are not logged.
+
+One line per entry, written only after the change was committed:
+
+```
+<timestamp UTC> request=<id> actor="<name> <<email>>" <ACTION> <table>#<id> <column>: <old> -> <new>; ...
+```
+
+- `INSERT`, `UPDATE` and `DELETE` list the changed columns (`null` for no value). Cascaded
+  deletes are logged as well.
+- `CONTINGENT_ASSIGN` and `CONTINGENT_REMOVE` describe the change of a share of a unit.
+  The ended and continued phases it causes follow as row entries with the same `request` ID.
+  Both are logged because a single assignment changes several rows: it ends the running
+  phase, creates a new one and cuts and continues the phases of siblings and children.
+  The row entries only show these technical phase changes and which other units were
+  affected. The intent ("unit X: share 3 -> 5, effective from tomorrow") is not visible in
+  any single row, so the business entry states it in one line with the old and new value.
+- The file is reopened after a rotation (e.g. by logrotate).
+
+## Database migrations
+
+SQL migrations live in `db/migrations/` and use dbmate's up/down sections:
+
+```sh
+dbmate new describe_change
+dbmate up
+```
+
+Run migrations before local startup or fixtures; Docker applies them automatically.
+Keep SQLModel definitions consistent with the schema. The initial migration targets
+fresh databases; existing databases without dbmate history need an explicit transition.
 
 ## Production Keycloak configuration
 
@@ -132,41 +324,41 @@ realm; `<caai>` is the issuer of the HPC.NRW Community AAI, expected to be
 
 ### Realm
 
-| Setting                               | Value                                                          |
-|---------------------------------------|----------------------------------------------------------------|
-| User profile attribute                | `eduperson_entitlement`, multivalued, view and edit: admin only |
-| SSO session max (optional)            | same as `SESSION_MAX_SECONDS` (8 hours), so a re-login after the session cap fetches fresh entitlements |
+| Setting                    | Value                                                                                                   |
+|----------------------------|---------------------------------------------------------------------------------------------------------|
+| User profile attribute     | `eduperson_entitlement`, multivalued, view and edit: admin only                                         |
+| SSO session max (optional) | same as `SESSION_MAX_SECONDS` (8 hours), so a re-login after the session cap fetches fresh entitlements |
 
 ### Client for the backend
 
-| Setting                         | Value                                              |
-|---------------------------------|----------------------------------------------------|
-| Client ID                       | `moira-backend` (`KEYCLOAK_CLIENT_ID`)             |
-| Client authentication           | on (confidential), secret in `KEYCLOAK_CLIENT_SECRET` |
-| Flows                           | standard flow only                                 |
-| Valid redirect URIs             | `<backend>/security/callback`                      |
-| Valid post logout redirect URIs | `<frontend>` (the value of `FRONTEND_URL`)         |
+| Setting                         | Value                                                                                                 |
+|---------------------------------|-------------------------------------------------------------------------------------------------------|
+| Client ID                       | `moira-backend` (`KEYCLOAK_CLIENT_ID`)                                                                |
+| Client authentication           | on (confidential), secret in `KEYCLOAK_CLIENT_SECRET`                                                 |
+| Flows                           | standard flow only                                                                                    |
+| Valid redirect URIs             | `<backend>/security/callback`                                                                         |
+| Valid post logout redirect URIs | `<frontend>` (the value of `FRONTEND_URL`)                                                            |
 | Mapper                          | User Attribute `eduperson_entitlement` to claim `eduperson_entitlement`, multivalued, in the ID token |
 
 ### Identity provider for the Community AAI
 
-| Setting         | Value                                                                  |
-|-----------------|------------------------------------------------------------------------|
-| Type            | OpenID Connect v1.0                                                    |
-| Alias           | `caai` (the backend sends `kc_idp_hint=caai`)                          |
-| Discovery       | `<caai>/.well-known/openid-configuration`                              |
-| Client ID and secret | issued by the operators of the Community AAI                      |
-| Scopes          | `openid profile email voperson`                                        |
-| Sync mode       | Force, so entitlements are updated on every login                      |
-| Mapper          | Attribute Importer: claim `eduperson_entitlement` to user attribute `eduperson_entitlement` |
+| Setting              | Value                                                                                       |
+|----------------------|---------------------------------------------------------------------------------------------|
+| Type                 | OpenID Connect v1.0                                                                         |
+| Alias                | `caai` (the backend sends `kc_idp_hint=caai`)                                               |
+| Discovery            | `<caai>/.well-known/openid-configuration`                                                   |
+| Client ID and secret | issued by the operators of the Community AAI                                                |
+| Scopes               | `openid profile email voperson`                                                             |
+| Sync mode            | Force, so entitlements are updated on every login                                           |
+| Mapper               | Attribute Importer: claim `eduperson_entitlement` to user attribute `eduperson_entitlement` |
 
 The operators of the Community AAI have to register for this client:
 
-| Setting                  | Value                                                         |
-|--------------------------|---------------------------------------------------------------|
-| Redirect URI             | `<keycloak>/realms/<realm>/broker/caai/endpoint`              |
+| Setting                  | Value                                                            |
+|--------------------------|------------------------------------------------------------------|
+| Redirect URI             | `<keycloak>/realms/<realm>/broker/caai/endpoint`                 |
 | Post logout redirect URI | `<keycloak>/realms/<realm>/broker/caai/endpoint/logout_response` |
-| Released claims          | `eduperson_entitlement` in addition to name and email         |
+| Released claims          | `eduperson_entitlement` in addition to name and email            |
 
 The Community AAI side (issuer, the `voperson` scope, logout support) is taken
 from the RegApp documentation and has not been confirmed against
@@ -174,15 +366,18 @@ from the RegApp documentation and has not been confirmed against
 
 ### Backend environment
 
-| Variable                 | Value                                                        |
-|--------------------------|--------------------------------------------------------------|
-| `KEYCLOAK_SERVER_URL`    | `<keycloak>`, exactly as it appears in the token issuer `<keycloak>/realms/<realm>` |
-| `KEYCLOAK_REALM_NAME`    | `<realm>` (case-sensitive)                                   |
-| `KEYCLOAK_CLIENT_ID`     | `moira-backend`                                              |
-| `KEYCLOAK_CLIENT_SECRET` | the client secret from Keycloak                              |
-| `OIDC_CALLBACK_URL`      | `<backend>/security/callback`                                |
-| `FRONTEND_URL`           | `<frontend>`                                                 |
-| `JWT_SECRET_KEY`         | random secret with at least 32 bytes                         |
+| Variable                 | Value                                                                                              |
+|--------------------------|----------------------------------------------------------------------------------------------------|
+| `KEYCLOAK_SERVER_URL`    | `<keycloak>`, exactly as it appears in the token issuer `<keycloak>/realms/<realm>`                |
+| `KEYCLOAK_REALM_NAME`    | `<realm>` (case-sensitive)                                                                         |
+| `KEYCLOAK_CLIENT_ID`     | `moira-backend`                                                                                    |
+| `KEYCLOAK_CLIENT_SECRET` | the client secret from Keycloak                                                                    |
+| `OIDC_CALLBACK_URL`      | `<backend>/security/callback`                                                                      |
+| `FRONTEND_URL`           | `<frontend>`                                                                                       |
+| `JWT_SECRET_KEY`         | random secret with at least 32 bytes                                                               |
+| `DATABASE_URL`           | dbmate-style SQLite URL, e.g. `sqlite:var/database.db`; persist `/app/var` with a volume in Docker |
+| `UNIT_DELETION_ENABLED`  | `true` allows deleting org units and research units; default `false`, keep it off in production    |
+| `ROOT_PATH`              | optional, Docker only; prefix of a reverse proxy that strips it, e.g. `/api`                       |
 
 The backend sets its cookies with the `Secure` flag, so backend and frontend
 must be served over HTTPS.

@@ -1,0 +1,124 @@
+from typing import Annotated
+
+from dependency_injector.wiring import inject
+from fastapi import APIRouter, HTTPException, Path, Query
+
+from moira.api import Depends
+from moira.container import Container
+from moira.models import Resource
+from moira.repositories.resource import ResourceRepository
+from moira.schemas import (
+    ResourceRequestModel,
+    ResourceResponse,
+    ResourcesResponse,
+    User,
+)
+from moira.services import ResourceAccessService, ValidationService
+from moira.services.validation.resource import ResourceValidation
+
+router = APIRouter(prefix="/resource", tags=["Resource"])
+
+
+@router.get("")
+@inject
+def get_resources(
+    # only required for NBS users, a Betreiberstandort always gets its own resources
+    nbs_id: Annotated[int | None, Query(gt=0)] = None,
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> ResourcesResponse:
+    betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
+        user=user, nbs_id=nbs_id
+    )
+
+    return ResourcesResponse.model_validate(
+        {
+            "resources": resource_repository.find_by(
+                betreiberstandort_ids=betreiberstandort_ids
+            )
+        }
+    )
+
+
+@router.get("/{id}")
+@inject
+def get_resource(
+    id: Annotated[int, Path(gt=0)],
+    nbs_id: Annotated[int | None, Query(gt=0)] = None,
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> ResourceResponse:
+    betreiberstandort_ids = resource_access_service.get_readable_betreiberstandort_ids(
+        user=user, nbs_id=nbs_id
+    )
+    resource = resource_repository.find(id=id)
+    if resource is None or resource.betreiberstandort_id not in betreiberstandort_ids:
+        raise HTTPException(status_code=404, detail="Resource not found")
+    return ResourceResponse.model_validate({"resource": resource})
+
+
+@router.post("")
+@inject
+def create_resource(
+    resource: ResourceRequestModel,
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    validation_service: ValidationService[ResourceValidation] = Depends(
+        Container.resource_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> ResourceResponse:
+    betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
+        user=user
+    )
+    validation_service.validate(
+        value=ResourceValidation(
+            betreiberstandort_id=betreiberstandort_id, short_code=resource.short_code
+        )
+    )
+    saved = resource_repository.save(
+        entity=Resource.model_validate(
+            resource, update={"betreiberstandort_id": betreiberstandort_id}
+        )
+    )
+    return ResourceResponse.model_validate({"resource": saved})
+
+
+@router.put("/{id}")
+@inject
+def update_resource(
+    id: Annotated[int, Path(gt=0)],
+    resource: ResourceRequestModel,
+    resource_repository: ResourceRepository = Depends(Container.repositories.resource),
+    validation_service: ValidationService[ResourceValidation] = Depends(
+        Container.resource_validator
+    ),
+    user: User = Depends(Container.services.current_user),
+    resource_access_service: ResourceAccessService = Depends(
+        Container.resource_access_service
+    ),
+) -> ResourceResponse:
+    betreiberstandort_id = resource_access_service.get_writable_betreiberstandort_id(
+        user=user
+    )
+    stored = resource_repository.find(id=id)
+    if stored is None or stored.betreiberstandort_id != betreiberstandort_id:
+        raise HTTPException(status_code=404, detail="Resource not found")
+    validation_service.validate(
+        value=ResourceValidation(
+            betreiberstandort_id=betreiberstandort_id,
+            short_code=resource.short_code,
+            resource_id=id,
+        )
+    )
+    stored.sqlmodel_update(resource.model_dump())
+    saved = resource_repository.save(entity=stored)
+    return ResourceResponse.model_validate({"resource": saved})
