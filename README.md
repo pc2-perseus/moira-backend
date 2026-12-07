@@ -12,10 +12,35 @@ dbmate up
 uv run fastapi dev moira/main.py --port 9090
 ```
 
-The app, CLI commands, and dbmate load `.env` automatically; environment variables
-override it. `DATABASE_URL` uses dbmate's SQLite format: `sqlite:var/database.db`
-or an absolute path such as `sqlite:/data/database.db`.
+`.env.dist` holds working values for the local environment, see [Configuration](#configuration).
 Start the [local authentication environment](#local-authentication-environment) for login.
+
+## Configuration
+
+The backend reads environment variables. The app, CLI commands, and dbmate also load
+`.env` from the working directory; environment variables override it. Only
+`JWT_SECRET_KEY` is required. All other defaults target the local environment, so set the
+Keycloak and URL variables for every deployment.
+
+| Variable                      | Default                                   | Purpose                                                                                       |
+|-------------------------------|-------------------------------------------|-----------------------------------------------------------------------------------------------|
+| `JWT_SECRET_KEY`              | required                                  | Signs JWTs and the login state; at least 32 bytes                                             |
+| `DATABASE_URL`                | `sqlite:var/database.db`                  | SQLite database in dbmate's format, e.g. `sqlite:/data/database.db`                          |
+| `AUDIT_LOG_PATH`              | `var/audit.log`                           | [Audit log](#audit-log) file                                                                  |
+| `FRONTEND_URL`                | `http://localhost:5173/`                  | Redirect target after login and logout; its origin is the only allowed CORS origin            |
+| `OIDC_CALLBACK_URL`           | `http://localhost:9090/security/callback` | Redirect URI registered in Keycloak                                                           |
+| `KEYCLOAK_SERVER_URL`         | `http://localhost:8080`                   | Keycloak base URL, exactly as in the token issuer `<url>/realms/<realm>`                      |
+| `KEYCLOAK_REALM_NAME`         | `Moira`                                   | Realm (case-sensitive)                                                                        |
+| `KEYCLOAK_CLIENT_ID`          | `moira-backend`                           | OIDC client                                                                                   |
+| `KEYCLOAK_CLIENT_SECRET`      | `moira-dev-secret`                        | OIDC client secret                                                                            |
+| `JWT_LIFETIME_SECONDS`        | `3600`                                    | Lifetime of a login JWT; it is renewed while the session lasts                                |
+| `SESSION_MAX_SECONDS`         | `28800` (8 hours)                         | Renewal limit from login; afterwards the user logs in again                                   |
+| `SERVICE_TOKEN_LIFETIME_DAYS` | `365`                                     | Lifetime of [CLI-generated tokens](#cli-commands)                                             |
+| `UNIT_DELETION_ENABLED`       | `false`                                   | Allows deleting org units and research units; `.env.dist` enables it, keep it off in production |
+| `ROOT_PATH`                   | empty                                     | Docker only: prefix stripped by a reverse proxy, e.g. `/api`                                  |
+
+Cookies are always `Secure`, so serve backend and frontend over HTTPS (browsers accept
+`localhost` without it).
 
 ## Code structure
 
@@ -366,18 +391,6 @@ from the RegApp documentation and has not been confirmed against
 
 ### Backend environment
 
-| Variable                 | Value                                                                                              |
-|--------------------------|----------------------------------------------------------------------------------------------------|
-| `KEYCLOAK_SERVER_URL`    | `<keycloak>`, exactly as it appears in the token issuer `<keycloak>/realms/<realm>`                |
-| `KEYCLOAK_REALM_NAME`    | `<realm>` (case-sensitive)                                                                         |
-| `KEYCLOAK_CLIENT_ID`     | `moira-backend`                                                                                    |
-| `KEYCLOAK_CLIENT_SECRET` | the client secret from Keycloak                                                                    |
-| `OIDC_CALLBACK_URL`      | `<backend>/security/callback`                                                                      |
-| `FRONTEND_URL`           | `<frontend>`                                                                                       |
-| `JWT_SECRET_KEY`         | random secret with at least 32 bytes                                                               |
-| `DATABASE_URL`           | dbmate-style SQLite URL, e.g. `sqlite:var/database.db`; persist `/app/var` with a volume in Docker |
-| `UNIT_DELETION_ENABLED`  | `true` allows deleting org units and research units; default `false`, keep it off in production    |
-| `ROOT_PATH`              | optional, Docker only; prefix of a reverse proxy that strips it, e.g. `/api`                       |
-
-The backend sets its cookies with the `Secure` flag, so backend and frontend
-must be served over HTTPS.
+Set `KEYCLOAK_SERVER_URL=<keycloak>`, `KEYCLOAK_REALM_NAME=<realm>`,
+`OIDC_CALLBACK_URL=<backend>/security/callback`, `FRONTEND_URL=<frontend>` and the client
+secret; see [Configuration](#configuration) for all variables.
