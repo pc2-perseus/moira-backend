@@ -35,7 +35,7 @@ Keycloak and URL variables for every deployment.
 | `KEYCLOAK_CLIENT_SECRET`      | `moira-dev-secret`                        | OIDC client secret                                                                            |
 | `JWT_LIFETIME_SECONDS`        | `3600`                                    | Lifetime of a login JWT; it is renewed while the session lasts                                |
 | `SESSION_MAX_SECONDS`         | `28800` (8 hours)                         | Renewal limit from login; afterwards the user logs in again                                   |
-| `SERVICE_TOKEN_LIFETIME_DAYS` | `365`                                     | Lifetime of [CLI-generated tokens](#cli-commands)                                             |
+| `SERVICE_TOKEN_LIFETIME_DAYS` | `365`                                     | Lifetime of [CLI-generated tokens](#2-generate-a-token-for-the-betreiberstandort)                                             |
 | `UNIT_DELETION_ENABLED`       | `false`                                   | Allows deleting org units and research units; `.env.dist` enables it, keep it off in production |
 | `ROOT_PATH`                   | empty                                     | Docker only: prefix stripped by a reverse proxy, e.g. `/api`                                  |
 
@@ -250,36 +250,22 @@ of a CID, meant for PIs/PCs without a staff role). Set or change it with
 The token's `nbs_access` grants control reads and writes. `/admin` routes were removed;
 clients use the routes above, and legacy provider-scoped JWTs must be regenerated.
 
-## CLI commands
+## Loading site data
 
-Commands read `.env` and initialize the database connection.
-Generate a fixed-expiry JWT with explicit identity and grants:
+Moira has no user interface for base data. A Betreiberstandort hosting Moira loads its
+data in three steps: import Betreiberstandorte and NBS with `seed`, generate a token for
+the Betreiberstandort, and create resources and NBS contingents through the API. NBS staff
+then log in and distribute the contingents to their units.
 
-```sh
-uv run python -m moira.cli.token \
-  --subject external-service \
-  --name "External Service" \
-  --email service@example.org \
-  --nbs-access '{"01":["01","02"],"02":["03"]}'
-```
+The commands read the same [configuration](#configuration) as the app; `token` needs the
+app's `JWT_SECRET_KEY`. Run the migrations first (Docker does so on startup). Locally, call
+them with `uv run python -m moira.cli.<command>`; in a container started with
+`--name moira-backend`, use `docker exec moira-backend /app/.venv/bin/python -m moira.cli.<command>`.
 
-Grants map NBS codes to provider codes, preserving leading zeros. The command prints
-only the JWT. `SERVICE_TOKEN_LIFETIME_DAYS` defaults to 365.
-Use `--authorized-group-ids '{"01":["000001"]}'` with `--nbs-access` to restrict
-access to the subtrees granted by these group IDs.
-A token for a Betreiberstandort (e.g. to manage its resources) is generated with
-`--betreiberstandort 01` instead of `--nbs-access`; the two options are mutually exclusive.
-Browser login tokens renew within `SESSION_MAX_SECONDS`; generated tokens do not renew.
+### 1. Import Betreiberstandorte and NBS
 
-Load fixture data matching the mock users; repeated runs are safe:
-
-```sh
-dbmate up
-uv run python -m moira.cli.fixture
-```
-
-Import base data (Betreiberstandorte, NBS and which NBS may use which Betreiberstandort)
-from a YAML file kept outside the repository:
+Describe the Betreiberstandorte, the NBS and which NBS may use which Betreiberstandort in a
+YAML file. `id_for_cid` is the two-digit code used in CIDs (`<betreiberstandort>-<nbs>-<project>`):
 
 ```yaml
 betreiberstandorte:
@@ -288,20 +274,99 @@ nbs:
   - id_for_cid: "01"
     name: "Universität Siegen"
     short_code: "UNI-SI"
-    authorized_group_id: "000001"   # optional, project part of a CID (6 digits)
-    betreiberstandorte: ["01"]   # references id_for_cid of the Betreiberstandorte
+    authorized_group_id: "000001"   # optional, project part of a CID for PIs/PCs (6 digits)
+    betreiberstandorte: ["01"]      # id_for_cid of Betreiberstandorte in this file
 ```
 
 ```sh
-dbmate up
 uv run python -m moira.cli.seed --file stammdaten.yaml --dry-run   # validate and report only
 uv run python -m moira.cli.seed --file stammdaten.yaml
 ```
 
-Entries are matched by `id_for_cid` (two digits); existing ones get `name`,
-`short_code` and `authorized_group_id` updated (an omitted `authorized_group_id`
-clears it), missing links are added, nothing is deleted. The whole import
-runs in one transaction, so invalid files change nothing.
+In Docker, pass the file on stdin:
+`docker exec -i moira-backend /app/.venv/bin/python -m moira.cli.seed --file /dev/stdin < stammdaten.yaml`.
+
+- Entries are matched by `id_for_cid`. Existing ones get `name`, `short_code` and
+  `authorized_group_id` updated; an omitted `authorized_group_id` clears it.
+- Missing links are added. Nothing is deleted, neither entries nor links.
+- An NBS may only reference Betreiberstandorte listed in the same file, even if they already
+  exist. Keep one complete file and import it again after every change.
+- The import runs in one transaction; an invalid file changes nothing.
+
+### 2. Generate a token for the Betreiberstandort
+
+```sh
+uv run python -m moira.cli.token \
+  --subject standort-alpha \
+  --name "Standort Alpha" \
+  --email moira@standort-alpha.example \
+  --betreiberstandort 01
+```
+
+The command prints only the JWT. It is valid for `SERVICE_TOKEN_LIFETIME_DAYS` and is not
+renewed. Name and email identify its changes in the [audit log](#audit-log).
+The token grants access to all NBS assigned to the Betreiberstandort when it is created;
+generate a new one after assigning further NBS. The same `JWT_SECRET_KEY` must sign and
+verify it, so changing the key invalidates all tokens.
+
+Instead of `--betreiberstandort`, `--nbs-access '{"01":["01","02"]}'` generates a token
+for NBS staff, e.g. for an external service. It maps NBS codes to Betreiberstandort codes.
+Add `--authorized-group-ids '{"01":["000001"]}'` to restrict it to the units of these
+group IDs, like a PI or PC.
+
+### 3. Create resources and NBS contingents
+
+Send the token as `Authorization: Bearer <JWT>`. Only a Betreiberstandort token may create
+or change resources and NBS contingents, and only its own. Neither can be deleted.
+
+```sh
+BACKEND=https://moira.example/api   # public backend URL
+TOKEN=$(uv run python -m moira.cli.token --subject standort-alpha \
+  --name "Standort Alpha" --email moira@standort-alpha.example --betreiberstandort 01)
+
+# A resource of this Betreiberstandort's cluster
+curl -X POST $BACKEND/resource \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "CPU core hours", "short_code": "cpu", "unit": "Mio. core-h",
+       "unit_factor": 1000000, "type": "cumulative"}'
+
+# The NBS and their IDs
+curl $BACKEND/nbs -H "Authorization: Bearer $TOKEN"
+
+# A contingent of that resource for one NBS
+curl -X POST $BACKEND/nbs-contingent \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"nbs_id": 1, "resource_id": 1, "value": 10000000,
+       "start_date": "2027-01-01T00:00:00Z", "end_date": "2028-01-01T00:00:00Z"}'
+```
+
+- `type` is `cumulative` for consumed amounts such as core hours, `snapshot` for amounts
+  held at a time such as storage. `short_code` is unique per Betreiberstandort.
+- Values are stored in the base unit. The frontend shows `value / unit_factor` followed by
+  `unit`.
+- `nbs_id` and `resource_id` are database IDs from the responses, not CID codes. The NBS
+  must be assigned to the Betreiberstandort.
+- Dates need a time zone. `PUT /resource/{id}` and `PUT /nbs-contingent/{id}` change
+  entries. Once NBS staff distributed a contingent, only its period can be extended.
+
+### Adding an NBS
+
+1. Add the NBS to your seed file, with the Betreiberstandorte it may use.
+2. Import the file again (step 1).
+3. Generate a new Betreiberstandort token (step 2); older tokens do not include the NBS.
+4. Create NBS contingents for it (step 3).
+
+NBS staff get access through entitlements of the HPC.NRW Community AAI
+([format](#mock-users)). `hpc_support_staff` (`rid=10000043-3`) with the CID
+`<betreiberstandort>-<nbs>-<project>` grants full access to the NBS for that
+Betreiberstandort; staff CIDs usually use `000000` as project. Add one CID per
+Betreiberstandort the NBS uses. PIs (`10000041-7`) and PCs (`10000042-5`) only see the units
+whose `authorized_group_id` equals the project part of their CID.
+
+### Fixtures for local development
+
+`uv run python -m moira.cli.fixture` loads test data matching the
+[mock users](#mock-users). Repeated runs are safe. Do not run it in production.
 
 ## Audit log
 
