@@ -229,7 +229,16 @@ not reuse them in a deployed environment.
 
 ## API
 
-See `/docs` or `/openapi.json` for the full contract. Protected routes accept
+Every running backend serves its API documentation:
+
+| Path            | Content                 |
+|-----------------|-------------------------|
+| `/docs`         | Swagger UI              |
+| `/redoc`        | ReDoc                   |
+| `/openapi.json` | OpenAPI schema          |
+
+Locally that is http://localhost:9090/docs. Behind a reverse proxy, prefix the paths
+with `ROOT_PATH`, e.g. `https://moira.example/api/docs`. Protected routes accept
 the same JWT via the `jwt_data` cookie or `Authorization: Bearer <JWT>`;
 a supplied Authorization header takes precedence.
 
@@ -316,6 +325,7 @@ group IDs, like a PI or PC.
 
 ### 3. Create resources and NBS contingents
 
+All fields and routes are in the [API documentation](#api).
 Send the token as `Authorization: Bearer <JWT>`. Only a Betreiberstandort token may create
 or change resources and NBS contingents, and only its own. Neither can be deleted.
 
