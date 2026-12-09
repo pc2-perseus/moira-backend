@@ -104,6 +104,47 @@ The API and docs are at http://localhost:9090 and http://localhost:9090/docs.
 For a proxy that strips `/api`, set `ROOT_PATH=/api` on the container; it is passed to
 `fastapi run --root-path`. Outside Docker, pass `--root-path /api` yourself.
 
+## Self-hosting
+
+What a Betreiberstandort needs to run Moira itself. The examples serve frontend and backend
+on one host, `https://moira.example`:
+
+1. **Keycloak:** Set up a realm, the backend client and the Community AAI identity provider
+   as described in [Production Keycloak configuration](#production-keycloak-configuration),
+   and register the broker with the operators of the Community AAI.
+2. **Reverse proxy:** Serve everything over HTTPS, since the cookies are `Secure`. Route `/` to
+   the Moira frontend and `/api` to the backend, stripping the prefix. Frontend
+   and backend must be on the same site, because the login cookie is `SameSite=Lax`.
+3. **Configuration:** Set at least these variables (see [Configuration](#configuration)):
+
+   ```sh
+   JWT_SECRET_KEY=...            # e.g. from: openssl rand -base64 48
+   KEYCLOAK_SERVER_URL=https://keycloak.example
+   KEYCLOAK_REALM_NAME=...
+   KEYCLOAK_CLIENT_ID=moira-backend
+   KEYCLOAK_CLIENT_SECRET=...
+   OIDC_CALLBACK_URL=https://moira.example/api/security/callback
+   FRONTEND_URL=https://moira.example/
+   ROOT_PATH=/api
+   ```
+
+   Leave `UNIT_DELETION_ENABLED` unset. Start the frontend with `API_URL=https://moira.example/api`.
+4. **Run:** Build the image and start it with a volume for `/app/var`. It holds the database and
+   the audit log:
+
+   ```sh
+   docker build -t moira-backend .
+   docker run -d --name moira-backend --restart unless-stopped -p 127.0.0.1:9090:9090 \
+     --env-file moira.env -v moira-data:/app/var moira-backend
+   ```
+
+5. **Data:** Import Betreiberstandorte and NBS, then create resources and contingents, as
+   described in [Loading site data](#loading-site-data).
+6. **Operation:**
+   - Back up the volume: `database.db` holds all data and `audit.log` the change history.
+   - Rotate `audit.log`, e.g. with logrotate.
+   - To update, rebuild the image and restart the container. Migrations run on startup.
+
 ## Local authentication environment
 
 Start Keycloak with Docker Compose:
