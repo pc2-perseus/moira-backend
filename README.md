@@ -1,5 +1,20 @@
 # Moira Backend
 
+Moira is a simple web application for managing computing resource distribution in universities. There are two types of
+universities: "Betreiberstandort" (provides resources) and "Nutzungsberechtigter Standort" (consumes resources, short
+NBS).
+After authenticating, the user can manage organization and research units for their NBS. Organization units are groups
+of research units. Research can be viewed as individual computing projects. This constructs a tree hierarchy:
+
+```text
+University of Paderborn           (NBS)
+├── Computer Science Department   (organization unit)
+│   ├── meier                     (research unit)
+│   └── mueller                   (research unit)
+└── Physics Department            (organization unit)
+    └── mctc                      (research unit)
+```
+
 ## Local development
 
 Install [dbmate](https://github.com/amacneil/dbmate#installation)
