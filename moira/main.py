@@ -49,6 +49,7 @@ settings = container.services.settings()
 frontend_url = urlsplit(settings.get(env="FRONTEND_URL"))
 
 app = FastAPI(
+    version="1.0.0",
     lifespan=lifespan,
     exception_handlers={
         UnauthorizedError: unauthorized_handler,
