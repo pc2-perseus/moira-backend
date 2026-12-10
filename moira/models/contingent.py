@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 # A Contingent assigns part of a NBSContingent to an OrgUnit or a ResearchUnit for a timeframe.
 #
 # The share is NOT a percentage. NBS administrators assign a whole-number weight from
-# 1 to 1000, and the actual fraction is derived from the weights of all siblings:
+# 1 to 100 000, and the actual fraction is derived from the weights of all siblings:
 #
 #     fraction = relative_share / sum(relative_share of all siblings, including itself)
 #

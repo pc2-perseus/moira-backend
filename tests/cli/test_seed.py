@@ -13,11 +13,11 @@ DATA = {
     "nbs": [
         {
             "id_for_cid": "01",
-            "name": "Siegen",
-            "short_code": "SI",
+            "name": "Selfkant",
+            "short_code": "SK",
             "betreiberstandorte": ["01", "02"],
         },
-        {"id_for_cid": "02", "name": "Münster", "short_code": "MS"},
+        {"id_for_cid": "02", "name": "Höxter", "short_code": "HX"},
     ],
 }
 

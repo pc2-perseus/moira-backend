@@ -7,8 +7,8 @@ Example file:
       - {id_for_cid: "01", name: "Standort Alpha", short_code: "ALPHA"}
     nbs:
       - id_for_cid: "01"
-        name: "Universität Siegen"
-        short_code: "UNI-SI"
+        name: "Uni Selfkant"
+        short_code: "UNI-SK"
         authorized_group_id: "000001"   # optional, 6-digit project part of a CID
         betreiberstandorte: ["01"]
 

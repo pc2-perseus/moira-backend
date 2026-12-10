@@ -1,5 +1,20 @@
 # Moira Backend
 
+Moira is a simple web application for managing computing resource distribution in universities. There are two types of
+universities: "Betreiberstandort" (provides resources) and "Nutzungsberechtigter Standort" (consumes resources, short
+NBS).
+After authenticating, the user can manage organization and research units for their NBS. Organization units are groups
+of research units. Research can be viewed as individual computing projects. This constructs a tree hierarchy:
+
+```text
+University of Paderborn           (NBS)
+├── Computer Science Department   (organization unit)
+│   ├── meier                     (research unit)
+│   └── mueller                   (research unit)
+└── Physics Department            (organization unit)
+    └── mctc                      (research unit)
+```
+
 ## Local development
 
 Install [dbmate](https://github.com/amacneil/dbmate#installation)
@@ -35,7 +50,7 @@ Keycloak and URL variables for every deployment.
 | `KEYCLOAK_CLIENT_SECRET`      | `moira-dev-secret`                        | OIDC client secret                                                                            |
 | `JWT_LIFETIME_SECONDS`        | `3600`                                    | Lifetime of a login JWT; it is renewed while the session lasts                                |
 | `SESSION_MAX_SECONDS`         | `28800` (8 hours)                         | Renewal limit from login; afterwards the user logs in again                                   |
-| `SERVICE_TOKEN_LIFETIME_DAYS` | `365`                                     | Lifetime of [CLI-generated tokens](#cli-commands)                                             |
+| `SERVICE_TOKEN_LIFETIME_DAYS` | `365`                                     | Lifetime of [CLI-generated tokens](#2-generate-a-token-for-the-betreiberstandort)                                             |
 | `UNIT_DELETION_ENABLED`       | `false`                                   | Allows deleting org units and research units; `.env.dist` enables it, keep it off in production |
 | `ROOT_PATH`                   | empty                                     | Docker only: prefix stripped by a reverse proxy, e.g. `/api`                                  |
 
@@ -104,6 +119,47 @@ The API and docs are at http://localhost:9090 and http://localhost:9090/docs.
 For a proxy that strips `/api`, set `ROOT_PATH=/api` on the container; it is passed to
 `fastapi run --root-path`. Outside Docker, pass `--root-path /api` yourself.
 
+## Self-hosting
+
+What a Betreiberstandort needs to run Moira itself. The examples serve frontend and backend
+on one host, `https://moira.example`:
+
+1. **Keycloak:** Set up a realm, the backend client and the Community AAI identity provider
+   as described in [Production Keycloak configuration](#production-keycloak-configuration),
+   and register the broker with the operators of the Community AAI.
+2. **Reverse proxy:** Serve everything over HTTPS, since the cookies are `Secure`. Route `/` to
+   the Moira frontend and `/api` to the backend, stripping the prefix. Frontend
+   and backend must be on the same site, because the login cookie is `SameSite=Lax`.
+3. **Configuration:** Set at least these variables (see [Configuration](#configuration)):
+
+   ```sh
+   JWT_SECRET_KEY=...            # e.g. from: openssl rand -base64 48
+   KEYCLOAK_SERVER_URL=https://keycloak.example
+   KEYCLOAK_REALM_NAME=...
+   KEYCLOAK_CLIENT_ID=moira-backend
+   KEYCLOAK_CLIENT_SECRET=...
+   OIDC_CALLBACK_URL=https://moira.example/api/security/callback
+   FRONTEND_URL=https://moira.example/
+   ROOT_PATH=/api
+   ```
+
+   Leave `UNIT_DELETION_ENABLED` unset. Start the frontend with `API_URL=https://moira.example/api`.
+4. **Run:** Build the image and start it with a volume for `/app/var`. It holds the database and
+   the audit log:
+
+   ```sh
+   docker build -t moira-backend .
+   docker run -d --name moira-backend --restart unless-stopped -p 127.0.0.1:9090:9090 \
+     --env-file moira.env -v moira-data:/app/var moira-backend
+   ```
+
+5. **Data:** Import Betreiberstandorte and NBS, then create resources and contingents, as
+   described in [Loading site data](#loading-site-data).
+6. **Operation:**
+   - Back up the volume: `database.db` holds all data and `audit.log` the change history.
+   - Rotate `audit.log`, e.g. with logrotate.
+   - To update, rebuild the image and restart the container. Migrations run on startup.
+
 ## Local authentication environment
 
 Start Keycloak with Docker Compose:
@@ -139,11 +195,11 @@ All mock users have the password `moira-password`.
 
 | Username          | Entitlements                                                                                                     |
 |-------------------|------------------------------------------------------------------------------------------------------------------|
-| `staff-siegen`    | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement                    |
-| `staff-muenster`  | `hpc_support_staff` for CID `01-02-000000`                                                                       |
+| `staff-selfkant`  | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement                    |
+| `staff-hoexter`   | `hpc_support_staff` for CID `01-02-000000`                                                                       |
 | `staff-multi`     | `hpc_support_staff` for CIDs `02-01-000000` and `01-02-000000`: NBS 01 with provider 02, NBS 02 with provider 01 |
-| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorized_group_id` `000001` |
-| `pc-siegen`       | `hpc_project_pc` and `hpc_project_member` for CID `01-01-000002`, no staff role: restricted to project `000002`  |
+| `pi-selfkant`     | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorized_group_id` `000001` |
+| `pc-selfkant`     | `hpc_project_pc` and `hpc_project_member` for CID `01-01-000002`, no staff role: restricted to project `000002`  |
 | `pi-multi`        | PI for `01-01-000001` and `01-02-000002`, PC for `01-01-000003`, member only for `01-01-000004` (grants nothing): NBS 01 projects `000001` and `000003`, NBS 02 project `000002` |
 | `no-entitlements` | none (the claim is absent from the token)                                                                        |
 
@@ -159,8 +215,8 @@ Entitlements follow the HPC.nrw context role format:
 urn:geant:dfn.de:idm.nrw:<site>:contextrole:rid=<role id>:rname=<role name>:cid=<operator>-<nbs>-<project>:cname=<context name>
 ```
 
-The Siegen users carry a `#idp.uni-siegen.example` suffix, because RegApp can
-append the home IdP's hostname as authority; `staff-muenster` has none, so both
+The Selfkant users carry a `#idp.uni-selfkant.example` suffix, because RegApp can
+append the home IdP's hostname as authority; `staff-hoexter` has none, so both
 variants are covered. The operator and NBS IDs and the all-zero project part of
 the staff CIDs are made-up test values.
 
@@ -195,7 +251,7 @@ what the mock CAAI releases without a browser:
 ```sh
 curl -s http://localhost:8080/realms/caai-mock/protocol/openid-connect/token \
   -d grant_type=password -d client_id=moira-keycloak -d client_secret=caai-mock-dev-secret \
-  -d username=staff-siegen -d password=moira-password -d scope="openid voperson"
+  -d username=staff-selfkant -d password=moira-password -d scope="openid voperson"
 ```
 
 The backend uses the authorization code flow. `/security/login` redirects to
@@ -229,7 +285,16 @@ not reuse them in a deployed environment.
 
 ## API
 
-See `/docs` or `/openapi.json` for the full contract. Protected routes accept
+Every running backend serves its API documentation:
+
+| Path            | Content                 |
+|-----------------|-------------------------|
+| `/docs`         | Swagger UI              |
+| `/redoc`        | ReDoc                   |
+| `/openapi.json` | OpenAPI schema          |
+
+Locally that is http://localhost:9090/docs. Behind a reverse proxy, prefix the paths
+with `ROOT_PATH`, e.g. `https://moira.example/api/docs`. Protected routes accept
 the same JWT via the `jwt_data` cookie or `Authorization: Bearer <JWT>`;
 a supplied Authorization header takes precedence.
 
@@ -250,58 +315,124 @@ of a CID, meant for PIs/PCs without a staff role). Set or change it with
 The token's `nbs_access` grants control reads and writes. `/admin` routes were removed;
 clients use the routes above, and legacy provider-scoped JWTs must be regenerated.
 
-## CLI commands
+## Loading site data
 
-Commands read `.env` and initialize the database connection.
-Generate a fixed-expiry JWT with explicit identity and grants:
+Moira has no user interface for base data. A Betreiberstandort hosting Moira loads its
+data in three steps: import Betreiberstandorte and NBS with `seed`, generate a token for
+the Betreiberstandort, and create resources and NBS contingents through the API. NBS staff
+then log in and distribute the contingents to their units.
 
-```sh
-uv run python -m moira.cli.token \
-  --subject external-service \
-  --name "External Service" \
-  --email service@example.org \
-  --nbs-access '{"01":["01","02"],"02":["03"]}'
-```
+The commands read the same [configuration](#configuration) as the app; `token` needs the
+app's `JWT_SECRET_KEY`. Run the migrations first (Docker does so on startup). Locally, call
+them with `uv run python -m moira.cli.<command>`; in a container started with
+`--name moira-backend`, use `docker exec moira-backend /app/.venv/bin/python -m moira.cli.<command>`.
 
-Grants map NBS codes to provider codes, preserving leading zeros. The command prints
-only the JWT. `SERVICE_TOKEN_LIFETIME_DAYS` defaults to 365.
-Use `--authorized-group-ids '{"01":["000001"]}'` with `--nbs-access` to restrict
-access to the subtrees granted by these group IDs.
-A token for a Betreiberstandort (e.g. to manage its resources) is generated with
-`--betreiberstandort 01` instead of `--nbs-access`; the two options are mutually exclusive.
-Browser login tokens renew within `SESSION_MAX_SECONDS`; generated tokens do not renew.
+### 1. Import Betreiberstandorte and NBS
 
-Load fixture data matching the mock users; repeated runs are safe:
-
-```sh
-dbmate up
-uv run python -m moira.cli.fixture
-```
-
-Import base data (Betreiberstandorte, NBS and which NBS may use which Betreiberstandort)
-from a YAML file kept outside the repository:
+Describe the Betreiberstandorte, the NBS and which NBS may use which Betreiberstandort in a
+YAML file. `id_for_cid` is the two-digit code used in CIDs (`<betreiberstandort>-<nbs>-<project>`):
 
 ```yaml
 betreiberstandorte:
   - {id_for_cid: "01", name: "Standort Alpha", short_code: "ALPHA"}
 nbs:
   - id_for_cid: "01"
-    name: "Universität Siegen"
-    short_code: "UNI-SI"
-    authorized_group_id: "000001"   # optional, project part of a CID (6 digits)
-    betreiberstandorte: ["01"]   # references id_for_cid of the Betreiberstandorte
+    name: "Uni Selfkant"
+    short_code: "UNI-SK"
+    authorized_group_id: "000001"   # optional, project part of a CID for PIs/PCs (6 digits)
+    betreiberstandorte: ["01"]      # id_for_cid of Betreiberstandorte in this file
 ```
 
 ```sh
-dbmate up
 uv run python -m moira.cli.seed --file stammdaten.yaml --dry-run   # validate and report only
 uv run python -m moira.cli.seed --file stammdaten.yaml
 ```
 
-Entries are matched by `id_for_cid` (two digits); existing ones get `name`,
-`short_code` and `authorized_group_id` updated (an omitted `authorized_group_id`
-clears it), missing links are added, nothing is deleted. The whole import
-runs in one transaction, so invalid files change nothing.
+In Docker, pass the file on stdin:
+`docker exec -i moira-backend /app/.venv/bin/python -m moira.cli.seed --file /dev/stdin < stammdaten.yaml`.
+
+- Entries are matched by `id_for_cid`. Existing ones get `name`, `short_code` and
+  `authorized_group_id` updated; an omitted `authorized_group_id` clears it.
+- Missing links are added. Nothing is deleted, neither entries nor links.
+- An NBS may only reference Betreiberstandorte listed in the same file, even if they already
+  exist. Keep one complete file and import it again after every change.
+- The import runs in one transaction; an invalid file changes nothing.
+
+### 2. Generate a token for the Betreiberstandort
+
+```sh
+uv run python -m moira.cli.token \
+  --subject standort-alpha \
+  --name "Standort Alpha" \
+  --email moira@standort-alpha.example \
+  --betreiberstandort 01
+```
+
+The command prints only the JWT. It is valid for `SERVICE_TOKEN_LIFETIME_DAYS` and is not
+renewed. Name and email identify its changes in the [audit log](#audit-log).
+The token grants access to all NBS assigned to the Betreiberstandort when it is created;
+generate a new one after assigning further NBS. The same `JWT_SECRET_KEY` must sign and
+verify it, so changing the key invalidates all tokens.
+
+Instead of `--betreiberstandort`, `--nbs-access '{"01":["01","02"]}'` generates a token
+for NBS staff, e.g. for an external service. It maps NBS codes to Betreiberstandort codes.
+Add `--authorized-group-ids '{"01":["000001"]}'` to restrict it to the units of these
+group IDs, like a PI or PC.
+
+### 3. Create resources and NBS contingents
+
+All fields and routes are in the [API documentation](#api).
+Send the token as `Authorization: Bearer <JWT>`. Only a Betreiberstandort token may create
+or change resources and NBS contingents, and only its own. Neither can be deleted.
+
+```sh
+BACKEND=https://moira.example/api   # public backend URL
+TOKEN=$(uv run python -m moira.cli.token --subject standort-alpha \
+  --name "Standort Alpha" --email moira@standort-alpha.example --betreiberstandort 01)
+
+# A resource of this Betreiberstandort's cluster
+curl -X POST $BACKEND/resource \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "CPU core hours", "short_code": "cpu", "unit": "Mio. core-h",
+       "unit_factor": 1000000, "type": "cumulative"}'
+
+# The NBS and their IDs
+curl $BACKEND/nbs -H "Authorization: Bearer $TOKEN"
+
+# A contingent of that resource for one NBS
+curl -X POST $BACKEND/nbs-contingent \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"nbs_id": 1, "resource_id": 1, "value": 10000000,
+       "start_date": "2027-01-01T00:00:00Z", "end_date": "2028-01-01T00:00:00Z"}'
+```
+
+- `type` is `cumulative` for consumed amounts such as core hours, `snapshot` for amounts
+  held at a time such as storage. `short_code` is unique per Betreiberstandort.
+- Values are stored in the base unit. The frontend shows `value / unit_factor` followed by
+  `unit`.
+- `nbs_id` and `resource_id` are database IDs from the responses, not CID codes. The NBS
+  must be assigned to the Betreiberstandort.
+- Dates need a time zone. `PUT /resource/{id}` and `PUT /nbs-contingent/{id}` change
+  entries. Once NBS staff distributed a contingent, only its period can be extended.
+
+### Adding an NBS
+
+1. Add the NBS to your seed file, with the Betreiberstandorte it may use.
+2. Import the file again (step 1).
+3. Generate a new Betreiberstandort token (step 2); older tokens do not include the NBS.
+4. Create NBS contingents for it (step 3).
+
+NBS staff get access through entitlements of the HPC.NRW Community AAI
+([format](#mock-users)). `hpc_support_staff` (`rid=10000043-3`) with the CID
+`<betreiberstandort>-<nbs>-<project>` grants full access to the NBS for that
+Betreiberstandort; staff CIDs usually use `000000` as project. Add one CID per
+Betreiberstandort the NBS uses. PIs (`10000041-7`) and PCs (`10000042-5`) only see the units
+whose `authorized_group_id` equals the project part of their CID.
+
+### Fixtures for local development
+
+`uv run python -m moira.cli.fixture` loads test data matching the
+[mock users](#mock-users). Repeated runs are safe. Do not run it in production.
 
 ## Audit log
 

@@ -397,7 +397,7 @@ def test_invalid_requests_are_rejected(client, data, setup):
     for overrides in (
         {"relative_share": 0},
         {"relative_share": -1},
-        {"relative_share": 1001},
+        {"relative_share": 100_001},
         {"relative_share": 0.5},
         {"org_unit_id": None},
         {"research_unit_id": 1},
