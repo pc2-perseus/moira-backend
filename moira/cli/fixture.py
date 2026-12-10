@@ -3,13 +3,13 @@ Fixture data for manual testing, matching the mock users in dev/keycloak/caai-mo
 
 CIDs have the form <betreiberstandort>-<nbs>-<project>:
 
-| User            | CID(s)                         | Resulting scope                                  |
-|-----------------|--------------------------------|--------------------------------------------------|
-| staff-siegen    | 01-01-000000, 02-01-000000     | NBS 01 (Siegen) with Betreiberstandorte 01 + 02  |
-| staff-muenster  | 01-02-000000                   | NBS 02 (Münster) with Betreiberstandort 01       |
-| staff-multi     | 02-01-000000, 01-02-000000     | NBS 01 with Betreiberstandort 02; NBS 02 with 01 |
-| pi-siegen       | 01-01-000001 (no staff role)   | NBS 01 (Siegen), project 000001                  |
-| no-entitlements | -                              | not allowed in, no data                          |
+| User            | CID(s)                       | Resulting scope                                   |
+|-----------------|------------------------------|---------------------------------------------------|
+| staff-selfkant  | 01-01-000000, 02-01-000000   | NBS 01 (Selfkant) with Betreiberstandorte 01 + 02 |
+| staff-hoexter   | 01-02-000000                 | NBS 02 (Höxter) with Betreiberstandort 01         |
+| staff-multi     | 02-01-000000, 01-02-000000   | NBS 01 with Betreiberstandort 02; NBS 02 with 01  |
+| pi-selfkant     | 01-01-000001 (no staff role) | NBS 01 (Selfkant), project 000001                 |
+| no-entitlements | -                            | not allowed in, no data                           |
 
 Run with `uv run python -m moira.cli.fixture`. Running it again is safe.
 """
@@ -49,67 +49,67 @@ def load_fixtures(session: Session) -> None:
     )
 
     # NBS (Tier-3 customers)
-    nbs_siegen = _get_or_create_nbs(
-        session=session, id_for_cid="01", name="Universität Siegen", short_code="UNI-SI"
+    nbs_selfkant = _get_or_create_nbs(
+        session=session, id_for_cid="01", name="Uni Selfkant", short_code="UNI-SK"
     )
-    nbs_muenster = _get_or_create_nbs(
+    nbs_hoexter = _get_or_create_nbs(
         session=session,
         id_for_cid="02",
-        name="Universität Münster",
-        short_code="UNI-MS",
+        name="Uni Höxter",
+        short_code="UNI-HX",
     )
 
     # which Betreiberstandorte may an NBS use?
-    _link_nbs(session=session, nbs=nbs_siegen, standort=bs_alpha)
-    _link_nbs(session=session, nbs=nbs_siegen, standort=bs_beta)
-    _link_nbs(session=session, nbs=nbs_muenster, standort=bs_alpha)
+    _link_nbs(session=session, nbs=nbs_selfkant, standort=bs_alpha)
+    _link_nbs(session=session, nbs=nbs_selfkant, standort=bs_beta)
+    _link_nbs(session=session, nbs=nbs_hoexter, standort=bs_alpha)
 
     # org units
-    si_fak = _get_or_create_org_unit(
-        session=session, nbs=nbs_siegen, name="Fakultät IV", short_code="fakiv"
+    sk_fak = _get_or_create_org_unit(
+        session=session, nbs=nbs_selfkant, name="Fakultät IV", short_code="fakiv"
     )
-    si_inst = _get_or_create_org_unit(
+    sk_inst = _get_or_create_org_unit(
         session=session,
-        nbs=nbs_siegen,
+        nbs=nbs_selfkant,
         name="Institut für Informatik",
         short_code="inf",
-        parent=si_fak,
+        parent=sk_fak,
     )
-    ms_fb = _get_or_create_org_unit(
+    hx_fb = _get_or_create_org_unit(
         session=session,
-        nbs=nbs_muenster,
+        nbs=nbs_hoexter,
         name="Fachbereich Physik",
         short_code="fbphys",
     )
-    ms_inst = _get_or_create_org_unit(
+    hx_inst = _get_or_create_org_unit(
         session=session,
-        nbs=nbs_muenster,
+        nbs=nbs_hoexter,
         name="Institut für Theoretische Physik",
         short_code="itp",
-        parent=ms_fb,
+        parent=hx_fb,
     )
 
     # research units (projects) and the Betreiberstandorte they run on
     ru_sensing = _get_or_create_research_unit(
         session=session,
-        nbs=nbs_siegen,
-        name="AC-SI-Computational-Sensing",
-        short_code="acsics",
-        parent=si_inst,
+        nbs=nbs_selfkant,
+        name="AC-SK-Computational-Sensing",
+        short_code="acskcs",
+        parent=sk_inst,
     )
     ru_sim = _get_or_create_research_unit(
         session=session,
-        nbs=nbs_siegen,
-        name="AC-SI-Simulation",
-        short_code="acsisim",
-        parent=si_fak,
+        nbs=nbs_selfkant,
+        name="AC-SK-Simulation",
+        short_code="acsksim",
+        parent=sk_fak,
     )
     ru_lattice = _get_or_create_research_unit(
         session=session,
-        nbs=nbs_muenster,
-        name="MS-Lattice-QCD",
-        short_code="mslqcd",
-        parent=ms_inst,
+        nbs=nbs_hoexter,
+        name="HX-Lattice-QCD",
+        short_code="hxlqcd",
+        parent=hx_inst,
     )
 
     _link_research_unit(
@@ -159,7 +159,7 @@ def load_fixtures(session: Session) -> None:
             type=type,
         )
 
-    # contingents of NBS Siegen at Betreiberstandort Alpha (values in the base unit)
+    # contingents of NBS Selfkant at Betreiberstandort Alpha (values in the base unit)
     # Start yesterday so budgets are immediately available for manual testing.
     start = datetime.now(UTC).replace(
         hour=0, minute=0, second=0, microsecond=0
@@ -173,7 +173,7 @@ def load_fixtures(session: Session) -> None:
     ]:
         _get_or_create_nbs_contingent(
             session=session,
-            nbs=nbs_siegen,
+            nbs=nbs_selfkant,
             standort=bs_alpha,
             resource=alpha_resources[short_code],
             value=value,

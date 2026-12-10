@@ -67,8 +67,8 @@ def _now() -> datetime:
 def _create_jwt(now: datetime, auth_time: datetime | None = None) -> str:
     return create_jwt(
         sub="user-id",
-        name="Stella Siegen",
-        email="staff-siegen@example.com",
+        name="Stella Selfkant",
+        email="staff-selfkant@example.com",
         nbs_access={"01": ["01", "02"]},
         auth_time=auth_time,
         now=now,

@@ -195,11 +195,11 @@ All mock users have the password `moira-password`.
 
 | Username          | Entitlements                                                                                                     |
 |-------------------|------------------------------------------------------------------------------------------------------------------|
-| `staff-siegen`    | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement                    |
-| `staff-muenster`  | `hpc_support_staff` for CID `01-02-000000`                                                                       |
+| `staff-selfkant`  | `hpc_support_staff` for CIDs `01-01-000000` and `02-01-000000`, plus an unrelated entitlement                    |
+| `staff-hoexter`   | `hpc_support_staff` for CID `01-02-000000`                                                                       |
 | `staff-multi`     | `hpc_support_staff` for CIDs `02-01-000000` and `01-02-000000`: NBS 01 with provider 02, NBS 02 with provider 01 |
-| `pi-siegen`       | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorized_group_id` `000001` |
-| `pc-siegen`       | `hpc_project_pc` and `hpc_project_member` for CID `01-01-000002`, no staff role: restricted to project `000002`  |
+| `pi-selfkant`     | `hpc_project_pi` and `hpc_project_member` for CID `01-01-000001`, no staff role: restricted to OrgUnit subtrees with `authorized_group_id` `000001` |
+| `pc-selfkant`     | `hpc_project_pc` and `hpc_project_member` for CID `01-01-000002`, no staff role: restricted to project `000002`  |
 | `pi-multi`        | PI for `01-01-000001` and `01-02-000002`, PC for `01-01-000003`, member only for `01-01-000004` (grants nothing): NBS 01 projects `000001` and `000003`, NBS 02 project `000002` |
 | `no-entitlements` | none (the claim is absent from the token)                                                                        |
 
@@ -215,8 +215,8 @@ Entitlements follow the HPC.nrw context role format:
 urn:geant:dfn.de:idm.nrw:<site>:contextrole:rid=<role id>:rname=<role name>:cid=<operator>-<nbs>-<project>:cname=<context name>
 ```
 
-The Siegen users carry a `#idp.uni-siegen.example` suffix, because RegApp can
-append the home IdP's hostname as authority; `staff-muenster` has none, so both
+The Selfkant users carry a `#idp.uni-selfkant.example` suffix, because RegApp can
+append the home IdP's hostname as authority; `staff-hoexter` has none, so both
 variants are covered. The operator and NBS IDs and the all-zero project part of
 the staff CIDs are made-up test values.
 
@@ -251,7 +251,7 @@ what the mock CAAI releases without a browser:
 ```sh
 curl -s http://localhost:8080/realms/caai-mock/protocol/openid-connect/token \
   -d grant_type=password -d client_id=moira-keycloak -d client_secret=caai-mock-dev-secret \
-  -d username=staff-siegen -d password=moira-password -d scope="openid voperson"
+  -d username=staff-selfkant -d password=moira-password -d scope="openid voperson"
 ```
 
 The backend uses the authorization code flow. `/security/login` redirects to
@@ -337,8 +337,8 @@ betreiberstandorte:
   - {id_for_cid: "01", name: "Standort Alpha", short_code: "ALPHA"}
 nbs:
   - id_for_cid: "01"
-    name: "Universität Siegen"
-    short_code: "UNI-SI"
+    name: "Uni Selfkant"
+    short_code: "UNI-SK"
     authorized_group_id: "000001"   # optional, project part of a CID for PIs/PCs (6 digits)
     betreiberstandorte: ["01"]      # id_for_cid of Betreiberstandorte in this file
 ```

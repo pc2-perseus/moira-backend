@@ -30,7 +30,7 @@ def frozen_clock(container):
 def restricted(group_ids: dict[str, list[str]], nbs_access=None):
     token = create_jwt(
         sub="pi",
-        name="Pia Siegen",
+        name="Pia Selfkant",
         email="pi@example.com",
         nbs_access=nbs_access or {"01": ["01", "02"]},
         authorized_group_ids=group_ids,

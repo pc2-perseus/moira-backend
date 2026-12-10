@@ -5,7 +5,7 @@ Only the API is used (no direct database inserts apart from the Betreiberstandor
 the NBS, which have no endpoints for creation). The scenario:
 
     Betreiberstandort Alpha offers the resources CPU, GB300, GH200 and project storage.
-    NBS Siegen has a contingent at Alpha from 2026-12-01 until 2031-11-30.
+    NBS Selfkant has a contingent at Alpha from 2026-12-01 until 2031-11-30.
 
     Institut Physik                                   (1/1/1/1)
         Fachbereich Theoretische Physik               (1/1/1/1)
@@ -76,16 +76,16 @@ def frozen_clock(container):
 
 
 @pytest.fixture
-def alpha_siegen(database_session) -> dict[str, int]:
+def alpha_selfkant(database_session) -> dict[str, int]:
     alpha = BetreiberStandort(name="Alpha", short_code="ALPHA", id_for_cid="01")
-    siegen = NBS(name="Universität Siegen", short_code="UNI-SI", id_for_cid="01")
-    database_session.add_all([alpha, siegen])
+    selfkant = NBS(name="Uni Selfkant", short_code="UNI-SK", id_for_cid="01")
+    database_session.add_all([alpha, selfkant])
     database_session.commit()
     database_session.add(
-        NBSToBetreiberStandort(nbs_id=siegen.id, betreiberstandort_id=alpha.id)
+        NBSToBetreiberStandort(nbs_id=selfkant.id, betreiberstandort_id=alpha.id)
     )
     database_session.commit()
-    return {"alpha": alpha.id, "siegen": siegen.id}
+    return {"alpha": alpha.id, "selfkant": selfkant.id}
 
 
 def post(client, url, headers, json, **params):
@@ -95,10 +95,10 @@ def post(client, url, headers, json, **params):
 
 
 @pytest.fixture
-def scenario(client, alpha_siegen):
+def scenario(client, alpha_selfkant):
     bs_headers = betreiberstandort_headers("01")
     nbs_headers = multi_nbs_headers({"01": ["01"]})
-    nbs_id = alpha_siegen["siegen"]
+    nbs_id = alpha_selfkant["selfkant"]
 
     # resources and the contingents of the NBS at the Betreiberstandort Alpha
     nbs_contingents = {}

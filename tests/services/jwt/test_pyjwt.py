@@ -24,8 +24,8 @@ def test_create_and_decode_jwt():
 
     assert payload.iss == "moira"
     assert payload.sub == "user-id"
-    assert payload.name == "Stella Siegen"
-    assert payload.email == "staff-siegen@example.com"
+    assert payload.name == "Stella Selfkant"
+    assert payload.email == "staff-selfkant@example.com"
     assert payload.nbs_access == {"01": ["01", "02"]}
     # an empty restriction map grants full access to the listed NBSs
     assert payload.authorized_group_ids == {}
@@ -180,7 +180,7 @@ def test_authorized_group_ids_survive_encoding():
 
     token = create_jwt(
         sub="pi",
-        name="Pia Siegen",
+        name="Pia Selfkant",
         email="pi@example.com",
         nbs_access={"01": ["01"]},
         authorized_group_ids={"01": ["123123", "456456"]},

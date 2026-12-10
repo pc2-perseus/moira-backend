@@ -10,44 +10,44 @@ def entitlement_service():
 
 
 STAFF = (
-    "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole"
+    "urn:geant:dfn.de:idm.nrw:uni-selfkant:contextrole"
     ":rid=10000043-3:rname=hpc_support_staff"
-    ":cid=01-02-000003:cname=Uni-Siegen-HPC-Support"
+    ":cid=01-02-000003:cname=Uni-Selfkant-HPC-Support"
 )
 
 
 MEMBER = (
-    "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole"
+    "urn:geant:dfn.de:idm.nrw:uni-selfkant:contextrole"
     ":rid=10000040-9:rname=hpc_project_member"
-    ":cid=00-00-000001:cname=AC-SI-Computational-Sensing"
+    ":cid=00-00-000001:cname=AC-SK-Computational-Sensing"
 )
 
 
-UNRELATED = "urn:mace:dir:entitlement:common-lib-terms#idp.uni-siegen.example"
+UNRELATED = "urn:mace:dir:entitlement:common-lib-terms#idp.uni-selfkant.example"
 
 
 def test_parse_entitlement(entitlement_service):
     assert entitlement_service.parse_entitlement(STAFF) == Entitlement(
-        site="uni-siegen",
+        site="uni-selfkant",
         rid="10000043-3",
         rname="hpc_support_staff",
         cid="01-02-000003",
         betreiberstandort="01",
         nbs="02",
         project="000003",
-        cname="Uni-Siegen-HPC-Support",
+        cname="Uni-Selfkant-HPC-Support",
         authority=None,
     )
 
 
 def test_parse_entitlement_with_authority(entitlement_service):
     entitlement = entitlement_service.parse_entitlement(
-        f"{STAFF}#idp.uni-siegen.example"
+        f"{STAFF}#idp.uni-selfkant.example"
     )
 
     assert entitlement is not None
-    assert entitlement.cname == "Uni-Siegen-HPC-Support"
-    assert entitlement.authority == "idp.uni-siegen.example"
+    assert entitlement.cname == "Uni-Selfkant-HPC-Support"
+    assert entitlement.authority == "idp.uni-selfkant.example"
 
 
 def test_parse_entitlement_keeps_leading_zeros(entitlement_service):
@@ -65,7 +65,7 @@ def test_parse_entitlement_cname_with_colon(entitlement_service):
     )
 
     assert entitlement is not None
-    assert entitlement.cname == "Uni-Siegen-HPC:Support"
+    assert entitlement.cname == "Uni-Selfkant-HPC:Support"
 
 
 @pytest.mark.parametrize(
@@ -80,7 +80,9 @@ def test_parse_entitlement_cname_with_colon(entitlement_service):
         pytest.param(STAFF.replace("10000043-3", "1000043-3"), id="malformed rid"),
         pytest.param(STAFF.replace("01-02-000003", "1-2-3"), id="malformed cid"),
         pytest.param(STAFF.replace("01-02-000003", "01-02"), id="cid without project"),
-        pytest.param(STAFF.replace(":cname=Uni-Siegen-HPC-Support", ""), id="no cname"),
+        pytest.param(
+            STAFF.replace(":cname=Uni-Selfkant-HPC-Support", ""), id="no cname"
+        ),
         pytest.param(
             STAFF.replace(
                 ":rname=hpc_support_staff:cid=01-02-000003",
@@ -176,7 +178,7 @@ def test_get_staff_entitlements_empty(entitlement_service):
 
 def _role(rid: str, rname: str, cid: str) -> str:
     return (
-        "urn:geant:dfn.de:idm.nrw:uni-siegen:contextrole"
+        "urn:geant:dfn.de:idm.nrw:uni-selfkant:contextrole"
         f":rid={rid}:rname={rname}:cid={cid}:cname=Test"
     )
 

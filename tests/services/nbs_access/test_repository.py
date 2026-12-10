@@ -6,8 +6,8 @@ from moira.schemas import User
 
 def _user(nbs: str, betreiberstandorte: list[str] | None) -> User:
     return User(
-        name="Stella Siegen",
-        email="staff-siegen@example.com",
+        name="Stella Selfkant",
+        email="staff-selfkant@example.com",
         nbs_access={nbs: betreiberstandorte or []},
     )
 

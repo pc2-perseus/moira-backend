@@ -19,8 +19,8 @@ def test_me_returns_user(client):
     assert response.status_code == 200
     assert response.json() == {
         "user": {
-            "name": "Stella Siegen",
-            "email": "staff-siegen@example.com",
+            "name": "Stella Selfkant",
+            "email": "staff-selfkant@example.com",
             "nbs_access": {"01": ["01", "02"]},
             "authorized_group_ids": {},
             "betreiberstandort": None,
@@ -108,7 +108,7 @@ def test_me_rejects_invalid_token(client):
 def test_me_returns_and_renews_authorized_group_ids(client):
     token = create_jwt(
         sub="pi",
-        name="Pia Siegen",
+        name="Pia Selfkant",
         email="pi@example.com",
         nbs_access={"01": ["01"]},
         authorized_group_ids={"01": ["123123"]},
